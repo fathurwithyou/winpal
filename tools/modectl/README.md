@@ -1,6 +1,6 @@
 # modectl
 
-A lightweight composite launcher that chains tools from `win-cmd-pal-tools` into single-command workspace presets.
+A native Rust composite launcher that chains tools from `winpal` into single-command workspace presets.
 
 ## Command Palette Actions (`Modes`)
 

@@ -1,6 +1,6 @@
 # caffctl
 
-A macOS `caffeinate`-style keep-awake utility for Windows written in Go with zero external dependencies. It provides both **PowerToys Command Palette** shortcuts (silent GUI binary via `PowerToys.Awake.exe`) and a companion **CLI wrapper** (`caffeinate`) for PowerShell, Command Prompt, Git Bash, and SSH sessions.
+A native Rust macOS `caffeinate`-style keep-awake utility for Windows using Toolhelp32, PowerToys Awake, and `SetThreadExecutionState`. It provides both **PowerToys Command Palette** shortcuts (silent GUI binary) and a companion **CLI wrapper** (`caffeinate`) for PowerShell, Command Prompt, Git Bash, and SSH sessions.
 
 ## Features
 
@@ -76,6 +76,5 @@ caffeinate --stop           # Stop background PowerToys Awake process
 ## Manual Build
 
 ```powershell
-cd tools\caffctl
-go build -ldflags "-H=windowsgui -s -w" -o "$env:USERPROFILE\.local\bin\caffctl.exe" .
+cargo build --release -p caffctl
 ```

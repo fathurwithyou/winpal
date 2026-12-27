@@ -1,6 +1,6 @@
 # dispctl
 
-A lightweight, zero-dependency Go utility for quick Windows display and theme actions.
+A native Rust Win32 utility for quick Windows display and Dark/Light theme actions using direct Registry and `SC_MONITORPOWER` APIs.
 
 ## Command Palette Actions (`Display Control`)
 

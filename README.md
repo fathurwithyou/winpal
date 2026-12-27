@@ -9,7 +9,7 @@
 
 Bring Raycast-style speed to Windows with **zero PowerShell subprocesses** inside any binary — native Core Audio COM, native WMI COM, native GDI `BitBlt` screenshots, native Win32 Registry & Clipboard APIs, and a native Win32 input dialog. Every tool compiles with LTO + strip (`#![windows_subsystem = "windows"]`) into a tiny silent executable (~150–350 KB) that launches in milliseconds with zero console flicker.
 
-## Included Tools (77 Command Palette Actions)
+## Included Tools (83 Command Palette Actions)
 
 | Tool | Actions | Native APIs Used | Start Menu Folder | Docs |
 | :--- | :---: | :--- | :--- | :--- |
@@ -22,6 +22,7 @@ Bring Raycast-style speed to Windows with **zero PowerShell subprocesses** insid
 | **`netctl`** | 6 | Native `UdpSocket` route lookup, Win32 Clipboard, `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
 | **`modectl`** | 5 | Composite workspace presets (`focus`, `presentation`, `away`, `bedtime`, `normal`) | `Modes` | [tools/modectl](tools/modectl/README.md) |
 | **`shotctl`** | 5 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
+| **`colorctl`** | 6 | Eyedropper (`Win+Shift+C`), cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
 
 ## Why `winpal`?
 
@@ -54,7 +55,7 @@ Press **`Win + Alt + Space`** and type `maximize`, `caf`, `bright`, `mic`, `scre
 .\scripts\install.ps1 -Tool shotctl
 ```
 
-Valid `-Tool` values: `all`, `winctl`, `caffctl`, `brightctl`, `audioctl`, `dispctl`, `powerctl`, `netctl`, `modectl`, `shotctl`.
+Valid `-Tool` values: `all`, `winctl`, `caffctl`, `brightctl`, `audioctl`, `dispctl`, `powerctl`, `netctl`, `modectl`, `shotctl`, `colorctl`.
 
 > **Execution policy note:** If PowerShell blocks `.ps1` scripts, run:
 > ```powershell
@@ -106,7 +107,8 @@ winpal/
 │   ├── powerctl/              # Lock, sleep, hibernate, power plans
 │   ├── netctl/                # Tailscale & IP clipboard helpers
 │   ├── modectl/               # Composite workspace presets
-│   └── shotctl/               # Screenshots (native GDI BitBlt + PNG + CF_DIB)
+│   ├── shotctl/               # Screenshots (native GDI BitBlt + PNG + CF_DIB)
+│   └── colorctl/              # Color picker, converter, palette generator, PNG extractor
 ├── CONTRIBUTING.md
 ├── LICENSE
 └── README.md

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl")]
+    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl")]
     [string]$Tool = "all",
     [switch]$NoReload
 )
@@ -29,6 +29,7 @@ if ($Tool -in @("all", "powerctl"))  { Remove-Tool -FolderName "Power Control"  
 if ($Tool -in @("all", "netctl"))    { Remove-Tool -FolderName "Network Control"   -Files @("netctl.exe") }
 if ($Tool -in @("all", "modectl"))   { Remove-Tool -FolderName "Modes"             -Files @("modectl.exe") }
 if ($Tool -in @("all", "shotctl"))   { Remove-Tool -FolderName "Screenshots"       -Files @("shotctl.exe") }
+if ($Tool -in @("all", "colorctl"))  { Remove-Tool -FolderName "Color Picker"      -Files @("colorctl.exe") }
 
 if (-not $NoReload) {
     & (Join-Path $PSScriptRoot "reload-cmdpal.ps1")

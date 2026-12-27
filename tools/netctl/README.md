@@ -1,6 +1,6 @@
 # netctl
 
-A lightweight, zero-dependency Go utility for quick network, IP clipboard, and Tailscale controls on Windows.
+A native Rust Win32 utility for quick network, IP clipboard (`OpenClipboard`/`SetClipboardData`), and Tailscale controls on Windows.
 
 ## Command Palette Actions (`Network Control`)
 

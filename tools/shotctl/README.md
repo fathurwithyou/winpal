@@ -1,6 +1,6 @@
 # shotctl
 
-A lightweight, zero-dependency Go screenshot utility for **Windows PowerToys Command Palette**. Captures save timestamped PNGs to `%USERPROFILE%\Pictures\Screenshots\` and copy the image straight to the clipboard.
+A native Rust Win32 GDI (`BitBlt`) + pure-Rust PNG screenshot utility for **Windows PowerToys Command Palette**. Captures save timestamped PNGs to `%USERPROFILE%\Pictures\Screenshots\` and copy `CF_DIB` straight to the clipboard with zero PowerShell overhead.
 
 ## Command Palette Actions (`Screenshots`)
 

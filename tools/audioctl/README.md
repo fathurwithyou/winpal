@@ -1,6 +1,6 @@
 # audioctl
 
-A lightweight, zero-dependency Go utility to control default Windows audio output volume, master mute, and microphone mute via the Core Audio COM API (`IAudioEndpointVolume`).
+A native Rust Win32/COM utility to control default Windows audio output volume, master mute, and microphone mute directly via the Core Audio COM API (`IMMDeviceEnumerator` / `IAudioEndpointVolume`) with zero PowerShell overhead.
 
 ## Command Palette Actions (`Audio Control`)
 

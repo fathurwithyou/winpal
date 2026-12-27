@@ -1,6 +1,6 @@
 # powerctl
 
-A lightweight, zero-dependency Go utility for Windows session actions and power plan switching.
+A native Rust Win32 utility for Windows session actions (`LockWorkStation`, sleep, hibernate, confirmed restart/shutdown) and power plan switching.
 
 ## Command Palette Actions (`Power Control`)
 

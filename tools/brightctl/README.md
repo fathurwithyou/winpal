@@ -1,6 +1,6 @@
 # brightctl
 
-A lightweight, zero-dependency Go utility to control built-in laptop display brightness on Windows via WMI (`WmiMonitorBrightness` / `WmiMonitorBrightnessMethods`).
+A native Rust Win32/COM utility to control built-in laptop display brightness on Windows directly via WMI COM (`IWbemLocator` / `WmiMonitorBrightnessMethods`) with zero PowerShell overhead.
 
 ## Command Palette Actions (`Brightness`)
 

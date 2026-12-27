@@ -1,13 +1,13 @@
 # winctl
 
-A lightweight, DPI-aware Windows window management utility written in Go with zero external dependencies. It targets the top-most active application window (automatically skipping Command Palette, PowerToys overlays, hidden/cloaked windows, tool windows, and taskbar/shell hosts) and applies accurate positioning by compensating for invisible DWM extended frame borders.
+A native Rust DPI-aware Windows window management utility using Win32 and DWM APIs. It targets the top-most active application window (automatically skipping Command Palette, PowerToys overlays, hidden/cloaked windows, tool windows, and taskbar/shell hosts) and applies accurate positioning by compensating for invisible DWM extended frame borders.
 
 ## Features
 
 - Per-Monitor DPI Awareness v2
 - DWM extended frame inset compensation (clean snapping for Electron, Chromium, Edge, and modern Windows apps)
 - Applies positioning twice so resized windows recalculate shadows/borders cleanly
-- Silent GUI binary (`-H=windowsgui`) with zero console flicker
+- Silent GUI binary (`#![windows_subsystem = "windows"]`) with zero console flicker
 - Brief settle delay (`60 ms`) so Command Palette finishes dismissing before the action targets the underlying window
 
 ## Installation
@@ -53,11 +53,10 @@ winctl center
 winctl maximize
 ```
 
-Aliases supported in `main.go`: `max` (`maximize`), `restore` (`unmaximize`), `min` (`minimize`).
+Aliases supported in `src/main.rs`: `max` (`maximize`), `restore` (`unmaximize`), `min` (`minimize`).
 
 ## Manual Build
 
 ```powershell
-cd tools\winctl
-go build -ldflags "-H=windowsgui -s -w" -o "$env:USERPROFILE\.local\bin\winctl.exe" .
+cargo build --release -p winctl
 ```

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl")]
+    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl")]
     [string]$Tool = "all",
     [switch]$NoReload
 )
@@ -226,6 +226,20 @@ if ($Tool -in @("all", "shotctl")) {
         @{ Name = "Open Screenshots Folder.lnk";  Args = "folder"; Desc = "Open Pictures\\Screenshots in Explorer" }
     )
     Install-Shortcuts -FolderName "Screenshots" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,139" -Items $items
+}
+
+if ($Tool -in @("all", "colorctl")) {
+    Write-Host "`n=== Installing colorctl ===" -ForegroundColor Yellow
+    $exe = Install-Bin "colorctl"
+    $items = @(
+        @{ Name = "Pick Color.lnk";               Args = "pick";     Desc = "Launch PowerToys Color Picker eyedropper (Win+Shift+C)" }
+        @{ Name = "Pick Pixel Under Cursor.lnk";  Args = "cursor";   Desc = "Sample pixel under cursor and copy HEX to clipboard" }
+        @{ Name = "Convert Color.lnk";            Args = "convert";  Desc = "Convert HEX, RGB, HSL, or CSS name to all formats" }
+        @{ Name = "Generate Colors.lnk";          Args = "generate"; Desc = "Generate a harmonious 5-color palette" }
+        @{ Name = "Color Names.lnk";              Args = "name";     Desc = "Find nearest CSS color name for any HEX/RGB color" }
+        @{ Name = "Extract Color from Image.lnk"; Args = "extract";  Desc = "Extract top 5 dominant colors from a PNG image" }
+    )
+    Install-Shortcuts -FolderName "Color Picker" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,141" -Items $items
 }
 
 if (-not $NoReload) {
