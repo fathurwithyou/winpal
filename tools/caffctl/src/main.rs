@@ -1,6 +1,5 @@
 #![windows_subsystem = "windows"]
 
-use std::path::PathBuf;
 use std::str::FromStr;
 use std::thread;
 use std::time::Duration;
@@ -11,10 +10,14 @@ use windows::Win32::System::Power::{
 use winutil::{DurationSpec, Result, WinError};
 
 const TITLE: &str = "Caffeinate";
-const AWAKE_EXE: &str = "PowerToys.Awake.exe";
+const SELF_EXE: &str = "caffctl.exe";
 
 enum Action {
     Start {
+        duration: DurationSpec,
+        keep_display: bool,
+    },
+    Daemon {
         duration: DurationSpec,
         keep_display: bool,
     },
@@ -32,6 +35,18 @@ impl Action {
             });
         };
         match first.trim().to_ascii_lowercase().as_str() {
+            "__daemon" => {
+                let duration = args
+                    .get(2)
+                    .map(String::as_str)
+                    .unwrap_or("0")
+                    .parse::<DurationSpec>()?;
+                let keep_display = args.get(3).map(String::as_str) != Some("0");
+                Ok(Self::Daemon {
+                    duration,
+                    keep_display,
+                })
+            }
             "stop" | "off" => Ok(Self::Stop),
             "status" => Ok(Self::Status),
             "custom" | "prompt" => Ok(Self::Custom),
@@ -50,29 +65,15 @@ impl Action {
     }
 }
 
-fn find_awake_exe() -> Option<PathBuf> {
-    ["LOCALAPPDATA", "ProgramFiles"]
-        .into_iter()
-        .filter_map(|var| std::env::var(var).ok())
-        .map(|base| PathBuf::from(base).join("PowerToys").join(AWAKE_EXE))
-        .find(|p| p.is_file())
+fn spawn_daemon(duration: DurationSpec, keep_display: bool) -> Result<()> {
+    winutil::kill_other_by_name(SELF_EXE);
+    let self_exe = std::env::current_exe().map_err(|e| WinError::api("current_exe", e))?;
+    let secs = duration.seconds().to_string();
+    let disp = if keep_display { "1" } else { "0" };
+    winutil::start_hidden(&self_exe.to_string_lossy(), &["__daemon", &secs, disp])
 }
 
-fn start_awake(duration: DurationSpec, keep_display: bool) -> Result<()> {
-    if winutil::kill_by_name(AWAKE_EXE) {
-        thread::sleep(Duration::from_millis(120));
-    }
-
-    if let Some(exe) = find_awake_exe() {
-        let disp = if keep_display { "true" } else { "false" };
-        let secs = duration.seconds().to_string();
-        let mut args = vec!["--use-pt-config", "false", "--display-on", disp];
-        if matches!(duration, DurationSpec::Timed(_)) {
-            args.extend(["--time-limit", &secs]);
-        }
-        return winutil::start_hidden(&exe.to_string_lossy(), &args);
-    }
-
+fn run_daemon(duration: DurationSpec, keep_display: bool) {
     unsafe {
         let mut flags = ES_CONTINUOUS | ES_SYSTEM_REQUIRED;
         if keep_display {
@@ -87,19 +88,23 @@ fn start_awake(duration: DurationSpec, keep_display: bool) -> Result<()> {
         }
         SetThreadExecutionState(ES_CONTINUOUS);
     }
-    Ok(())
 }
 
 fn dispatch(action: Action) -> Result<()> {
     match action {
+        Action::Daemon {
+            duration,
+            keep_display,
+        } => run_daemon(duration, keep_display),
         Action::Stop => {
-            winutil::kill_by_name(AWAKE_EXE);
+            winutil::kill_other_by_name(SELF_EXE);
         }
         Action::Status => {
-            let msg = if winutil::find_pids_by_name(AWAKE_EXE).is_empty() {
-                "PowerToys Awake is currently INACTIVE."
+            let pids = winutil::find_other_pids_by_name(SELF_EXE);
+            let msg = if pids.is_empty() {
+                "Caffeinate is currently INACTIVE."
             } else {
-                "PowerToys Awake is currently ACTIVE."
+                "Caffeinate is currently ACTIVE (native Win32 keep-awake)."
             };
             winutil::msg_info(TITLE, msg);
         }
@@ -112,15 +117,15 @@ fn dispatch(action: Action) -> Result<()> {
                 return Ok(());
             };
             if matches!(ans.to_ascii_lowercase().as_str(), "0" | "stop" | "off") {
-                winutil::kill_by_name(AWAKE_EXE);
+                winutil::kill_other_by_name(SELF_EXE);
             } else {
-                start_awake(DurationSpec::from_str(&ans)?, true)?;
+                spawn_daemon(DurationSpec::from_str(&ans)?, true)?;
             }
         }
         Action::Start {
             duration,
             keep_display,
-        } => start_awake(duration, keep_display)?,
+        } => spawn_daemon(duration, keep_display)?,
     }
     Ok(())
 }

@@ -4,6 +4,9 @@ use std::net::UdpSocket;
 use std::path::PathBuf;
 use std::str::FromStr;
 
+use windows::core::{PCSTR, PCWSTR};
+use windows::Win32::Foundation::FreeLibrary;
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use winutil::{Result, WinError};
 
 const TITLE: &str = "Network Control";
@@ -63,6 +66,28 @@ fn local_ipv4() -> Result<String> {
     }
 }
 
+fn flush_dns_native() -> Result<()> {
+    let dll = winutil::to_wide("dnsapi.dll");
+    unsafe {
+        let hmod = LoadLibraryW(PCWSTR(dll.as_ptr()))
+            .map_err(|e| WinError::api("LoadLibraryW(dnsapi.dll)", e))?;
+        let proc = GetProcAddress(hmod, PCSTR(c"DnsFlushResolverCache".as_ptr().cast()));
+        let ok = match proc {
+            Some(f) => {
+                let flush: unsafe extern "system" fn() -> i32 = std::mem::transmute(f);
+                flush() != 0
+            }
+            None => false,
+        };
+        let _ = FreeLibrary(hmod);
+        if ok {
+            Ok(())
+        } else {
+            Err(WinError::api("DnsFlushResolverCache", "failed"))
+        }
+    }
+}
+
 fn main() {
     let Some(arg) = std::env::args().nth(1) else {
         return;
@@ -104,8 +129,11 @@ fn main() {
                 winutil::msg_info("Tailscale", "Tailscale is now DOWN.");
             }
             Action::FlushDns => {
-                let out = winutil::run_hidden("ipconfig", &["/flushdns"])?;
-                winutil::msg_info(TITLE, &out);
+                flush_dns_native()?;
+                winutil::msg_info(
+                    TITLE,
+                    "Successfully flushed the Windows DNS Resolver Cache.",
+                );
             }
         }
         Ok(())

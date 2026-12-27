@@ -121,6 +121,7 @@ dependencies = [
 name = "netctl"
 version = "1.0.0"
 dependencies = [
+ "windows",
  "winutil",
 ]
 

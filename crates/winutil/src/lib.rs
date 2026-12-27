@@ -227,6 +227,27 @@ pub fn kill_by_name(exe_name: &str) -> bool {
     !pids.is_empty()
 }
 
+pub fn find_other_pids_by_name(exe_name: &str) -> Vec<u32> {
+    let me = std::process::id();
+    find_pids_by_name(exe_name)
+        .into_iter()
+        .filter(|&pid| pid != me)
+        .collect()
+}
+
+pub fn kill_other_by_name(exe_name: &str) -> bool {
+    let pids = find_other_pids_by_name(exe_name);
+    for &pid in &pids {
+        if let Ok(h) = unsafe { OpenProcess(PROCESS_TERMINATE, false, pid) } {
+            let _guard = HandleGuard(h);
+            unsafe {
+                let _ = TerminateProcess(h, 0);
+            }
+        }
+    }
+    !pids.is_empty()
+}
+
 pub fn reg_get_hkcu_dword(subkey: &str, name: &str) -> Result<u32> {
     let key = RegKeyGuard::open_hkcu(subkey, KEY_READ)?;
     let name_w = to_wide(name);
