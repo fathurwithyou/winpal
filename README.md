@@ -7,37 +7,29 @@
 
 **Blazing-fast, native Rust Win32/COM utilities for Microsoft PowerToys Command Palette (`Win + Alt + Space`) on Windows 10 & 11.**
 
-Bring Raycast-style speed to Windows with **zero PowerShell subprocesses** inside any binary — native Core Audio COM, native WMI COM, native GDI `BitBlt` screenshots, native Win32 Registry & Clipboard APIs, and a native Win32 input dialog. Every tool compiles with LTO + strip (`#![windows_subsystem = "windows"]`) into a tiny silent executable (~150–350 KB) that launches in milliseconds with zero console flicker.
+Bring Raycast-style speed to Windows with **zero PowerShell subprocesses** inside any binary — native Core Audio COM, native WMI COM, native GDI `BitBlt` screenshots, native live color eyedropper, native Win32 Registry & Clipboard APIs, and a native Win32 input dialog. Every tool compiles with LTO + strip (`#![windows_subsystem = "windows"]`) into a tiny silent executable (~240–400 KB) that launches in milliseconds with zero console flicker.
 
-## Included Tools (83 Command Palette Actions)
+## Step 1: Install & Enable PowerToys Command Palette
 
-| Tool | Actions | Native APIs Used | Start Menu Folder | Docs |
-| :--- | :---: | :--- | :--- | :--- |
-| **`winctl`** | 18 | Per-Monitor DPI v2, `DwmGetWindowAttribute`, `SetWindowPos` | `Window Management` | [tools/winctl](tools/winctl/README.md) |
-| **`caffctl`** | 9 | Toolhelp32 process API, PowerToys Awake, `SetThreadExecutionState` | `Caffeinate` | [tools/caffctl](tools/caffctl/README.md) |
-| **`brightctl`** | 9 | Native WMI COM (`IWbemLocator` → `WmiMonitorBrightnessMethods`) | `Brightness` | [tools/brightctl](tools/brightctl/README.md) |
-| **`audioctl`** | 10 | Native Core Audio COM (`IMMDeviceEnumerator` → `IAudioEndpointVolume`) | `Audio Control` | [tools/audioctl](tools/audioctl/README.md) |
-| **`dispctl`** | 6 | Native `RegSetValueExW`, `SC_MONITORPOWER`, `ShellExecuteW` | `Display Control` | [tools/dispctl](tools/dispctl/README.md) |
-| **`powerctl`** | 9 | Native `LockWorkStation`, `powercfg`, confirmed `shutdown` | `Power Control` | [tools/powerctl](tools/powerctl/README.md) |
-| **`netctl`** | 6 | Native `UdpSocket` route lookup, Win32 Clipboard, `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
-| **`modectl`** | 5 | Composite workspace presets (`focus`, `presentation`, `away`, `bedtime`, `normal`) | `Modes` | [tools/modectl](tools/modectl/README.md) |
-| **`shotctl`** | 5 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
-| **`colorctl`** | 6 | Native live eyedropper, cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
+`winpal` integrates directly with **Microsoft PowerToys Command Palette** (Microsoft's fast, keyboard-first launcher for Windows 10/11). If you don't have it set up yet:
 
-## Why `winpal`?
+1. **Install Microsoft PowerToys** via winget (or from the [Microsoft Store](https://apps.microsoft.com/detail/xp89dcgq3k6vld)):
+   ```powershell
+   winget install Microsoft.PowerToys
+   ```
+2. **Open PowerToys** from the Start Menu and select **Command Palette** in the left sidebar.
+3. Toggle **Enable Command Palette** to **On**.
+4. Test it by pressing **`Win + Alt + Space`** — the Command Palette launcher should appear on screen. *(You can also customize this shortcut inside PowerToys → Command Palette → Activation shortcut.)*
 
-- **Millisecond execution**: Pure native Rust + Win32/COM — no PowerShell cold starts, no Electron, no background daemon overhead.
-- **Tiny silent binaries**: LTO-optimized, stripped GUI executables (`#![windows_subsystem = "windows"]`) with zero console flicker.
-- **Native Win32 input dialog**: Custom duration, brightness, and volume prompts open in <5 ms via `CreateWindowExW`.
-- **Instant Command Palette integration**: Registers cleanly into `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` so every action works in both **PowerToys Command Palette** (`Win + Alt + Space`) and Windows Search.
+Once Command Palette is running, any Start Menu shortcut installed by `winpal` becomes immediately searchable and launchable from **`Win + Alt + Space`**.
 
-## Prerequisites
+## Step 2: Install `winpal`
 
+### Prerequisites
 - **Windows 10 / 11** (64-bit)
 - **Rust toolchain** ([rustup.rs](https://rustup.rs/) or `winget install Rustlang.Rustup`)
-- **Microsoft PowerToys** with **Command Palette** enabled (`winget install Microsoft.PowerToys`)
 
-## Quick Start (Windows)
+### Build & Register All Tools
 
 ```powershell
 git clone https://github.com/fathurwithyou/winpal.git
@@ -45,13 +37,24 @@ cd winpal
 .\scripts\install.ps1
 ```
 
-Press **`Win + Alt + Space`** and type `maximize`, `caf`, `bright`, `mic`, `screenshot`, `screen off`, `tailscale`, or `mode`.
+The installer compiles all 10 tools in release mode (LTO + stripped), installs them to `%USERPROFILE%\.local\bin`, creates Start Menu shortcuts, and reloads Command Palette automatically.
+
+Press **`Win + Alt + Space`** and try typing:
+- `maximize` / `left half` / `center`
+- `caf` (keep-awake presets & custom timer)
+- `bright` (laptop display brightness)
+- `mic` / `volume`
+- `pick color` / `convert color` / `generate colors`
+- `screenshot`
+- `screen off` / `dark mode`
+- `tailscale` / `flush dns`
+- `mode focus` / `mode away`
 
 ### Install a Single Tool
 
 ```powershell
 .\scripts\install.ps1 -Tool audioctl
-.\scripts\install.ps1 -Tool brightctl
+.\scripts\install.ps1 -Tool colorctl
 .\scripts\install.ps1 -Tool shotctl
 ```
 
@@ -64,7 +67,7 @@ Valid `-Tool` values: `all`, `winctl`, `caffctl`, `brightctl`, `audioctl`, `disp
 
 ### Optional: Add `%USERPROFILE%\.local\bin` to `PATH`
 
-Required only if you want to invoke tools or the `caffeinate` CLI directly from PowerShell, CMD, or SSH:
+Required only if you also want to invoke tools or the `caffeinate` CLI directly from PowerShell, CMD, or SSH:
 
 ```powershell
 $bin = "$env:USERPROFILE\.local\bin"
@@ -73,6 +76,21 @@ if ($current -notlike "*$bin*") {
     [Environment]::SetEnvironmentVariable("Path", "$current;$bin", "User")
 }
 ```
+
+## Included Tools (83 Command Palette Actions)
+
+| Tool | Actions | Native APIs Used | Start Menu Folder | Docs |
+| :--- | :---: | :--- | :--- | :--- |
+| **`winctl`** | 18 | Per-Monitor DPI v2, `DwmGetWindowAttribute`, `SetWindowPos` | `Window Management` | [tools/winctl](tools/winctl/README.md) |
+| **`caffctl`** | 9 | Native `SetThreadExecutionState` self-daemon & Toolhelp32 | `Caffeinate` | [tools/caffctl](tools/caffctl/README.md) |
+| **`brightctl`** | 9 | Native WMI COM (`IWbemLocator` → `WmiMonitorBrightnessMethods`) | `Brightness` | [tools/brightctl](tools/brightctl/README.md) |
+| **`audioctl`** | 10 | Native Core Audio COM (`IMMDeviceEnumerator` → `IAudioEndpointVolume`) | `Audio Control` | [tools/audioctl](tools/audioctl/README.md) |
+| **`dispctl`** | 6 | Native `RegSetValueExW`, `SC_MONITORPOWER`, `ShellExecuteW` | `Display Control` | [tools/dispctl](tools/dispctl/README.md) |
+| **`powerctl`** | 9 | Native `LockWorkStation`, `SetSuspendState`, `PowerSetActiveScheme`, `ExitWindowsEx` | `Power Control` | [tools/powerctl](tools/powerctl/README.md) |
+| **`netctl`** | 6 | Native `UdpSocket`, Win32 Clipboard, `DnsFlushResolverCache`, `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
+| **`modectl`** | 5 | Composite workspace presets (`focus`, `presentation`, `away`, `bedtime`, `normal`) | `Modes` | [tools/modectl](tools/modectl/README.md) |
+| **`shotctl`** | 5 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
+| **`colorctl`** | 6 | Native live eyedropper, cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
 
 ## Reloading Command Palette & Uninstalling
 
@@ -84,42 +102,11 @@ if ($current -notlike "*$bin*") {
 .\scripts\uninstall.ps1
 ```
 
-## Workspace Structure
-
-```text
-winpal/
-├── .github/workflows/ci.yml   # GitHub Actions CI (rustfmt, clippy, test, PS lint, release build)
-├── .githooks/pre-commit       # Versioned pre-commit hook (enable via scripts/setup-hooks.ps1)
-├── Cargo.toml                 # Cargo workspace + release size/LTO profile
-├── crates/
-│   └── winutil/               # Shared Win32 crate (InputBox, MsgBox, Clipboard, Registry, Toolhelp32)
-├── scripts/
-│   ├── install.ps1            # cargo build --release, install to ~/.local/bin, shortcuts, reload CmdPal
-│   ├── uninstall.ps1          # Remove Start Menu shortcuts and installed binaries
-│   ├── reload-cmdpal.ps1      # Restart Microsoft.CmdPal.UI to re-index shortcuts
-│   └── setup-hooks.ps1        # Configure Git to use .githooks/
-├── tools/
-│   ├── winctl/                # Window management
-│   ├── caffctl/               # Keep-awake + cli/ (caffeinate.ps1, caffeinate.cmd)
-│   ├── brightctl/             # Display brightness (native WMI COM)
-│   ├── audioctl/              # Volume & mic mute (native Core Audio COM)
-│   ├── dispctl/               # Screen off & Dark/Light theme (native Registry)
-│   ├── powerctl/              # Lock, sleep, hibernate, power plans
-│   ├── netctl/                # Tailscale & IP clipboard helpers
-│   ├── modectl/               # Composite workspace presets
-│   ├── shotctl/               # Screenshots (native GDI BitBlt + PNG + CF_DIB)
-│   └── colorctl/              # Color picker, converter, palette generator, PNG extractor
-├── CONTRIBUTING.md
-├── LICENSE
-└── README.md
-```
-
 ## Troubleshooting
 
 - **Shortcuts do not appear in Command Palette:** Run `.\scripts\reload-cmdpal.ps1` and wait 2–3 seconds before pressing `Win + Alt + Space`.
 - **`brightctl` on external monitors:** WMI controls built-in laptop panels; external monitors require DDC/CI support.
 - **`powerctl` power plans missing:** Some Modern Standby laptops hide legacy `powercfg` schemes (Power Saver / High Performance).
-- **`caffctl` without PowerToys Awake:** Falls back automatically to native `SetThreadExecutionState`.
 
 ## Contributing & License
 
