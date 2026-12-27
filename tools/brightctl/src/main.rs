@@ -36,7 +36,20 @@ impl FromStr for Action {
     }
 }
 
-struct WmiSession(IWbemServices);
+struct ComGuard;
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        unsafe {
+            CoUninitialize();
+        }
+    }
+}
+
+struct WmiSession {
+    services: IWbemServices,
+    _com: ComGuard,
+}
 
 impl WmiSession {
     fn connect() -> Result<Self> {
@@ -44,6 +57,7 @@ impl WmiSession {
             CoInitializeEx(None, COINIT_MULTITHREADED)
                 .ok()
                 .map_err(|e| WinError::api("CoInitializeEx", e))?;
+            let com = ComGuard;
 
             let _ = CoInitializeSecurity(
                 None,
@@ -84,14 +98,17 @@ impl WmiSession {
             )
             .map_err(|e| WinError::api("CoSetProxyBlanket", e))?;
 
-            Ok(Self(services))
+            Ok(Self {
+                services,
+                _com: com,
+            })
         }
     }
 
     fn query_first(&self, wql: &str) -> Result<IWbemClassObject> {
         unsafe {
             let enumerator = self
-                .0
+                .services
                 .ExecQuery(
                     &BSTR::from("WQL"),
                     &BSTR::from(wql),
@@ -132,7 +149,7 @@ impl WmiSession {
             let relpath = BSTR::try_from(&rel_var).map_err(|e| WinError::api("__RELPATH", e))?;
 
             let mut class_obj: Option<IWbemClassObject> = None;
-            self.0
+            self.services
                 .GetObject(
                     &BSTR::from("WmiMonitorBrightnessMethods"),
                     Default::default(),
@@ -156,7 +173,7 @@ impl WmiSession {
 
             let timeout_w = winutil::to_wide("Timeout");
             params
-                .Put(PCWSTR(timeout_w.as_ptr()), 0, &VARIANT::from(1u32), 0)
+                .Put(PCWSTR(timeout_w.as_ptr()), 0, &VARIANT::from(0i32), 0)
                 .map_err(|e| WinError::api("Put(Timeout)", e))?;
 
             let bright_w = winutil::to_wide("Brightness");
@@ -164,7 +181,7 @@ impl WmiSession {
                 .Put(PCWSTR(bright_w.as_ptr()), 0, &VARIANT::from(clamped), 0)
                 .map_err(|e| WinError::api("Put(Brightness)", e))?;
 
-            self.0
+            self.services
                 .ExecMethod(
                     &relpath,
                     &BSTR::from("WmiSetBrightness"),
@@ -177,14 +194,6 @@ impl WmiSession {
                 .map_err(|e| WinError::api("ExecMethod(WmiSetBrightness)", e))?;
         }
         Ok(())
-    }
-}
-
-impl Drop for WmiSession {
-    fn drop(&mut self) {
-        unsafe {
-            CoUninitialize();
-        }
     }
 }
 
