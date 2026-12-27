@@ -8,17 +8,22 @@ use windows::Win32::Security::{
     AdjustTokenPrivileges, LookupPrivilegeValueW, LUID_AND_ATTRIBUTES, SE_PRIVILEGE_ENABLED,
     SE_SHUTDOWN_NAME, TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
 };
+use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Power::{
     PowerGetActiveScheme, PowerReadFriendlyName, PowerSetActiveScheme, SetSuspendState,
 };
 use windows::Win32::System::Shutdown::{
-    ExitWindowsEx, LockWorkStation, EWX_POWEROFF, EWX_REBOOT, EXIT_WINDOWS_FLAGS,
+    ExitWindowsEx, LockWorkStation, EWX_LOGOFF, EWX_POWEROFF, EWX_REBOOT, EXIT_WINDOWS_FLAGS,
     SHTDN_REASON_MAJOR_OTHER,
 };
 use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, HWND_BROADCAST, WM_SYSCOMMAND};
 use winutil::{Result, WinError};
 
 const TITLE: &str = "Power Control";
+const SC_SCREENSAVE: usize = 0xF140;
+const OVERLAY_BETTER_BATTERY: GUID = GUID::from_u128(0x961cc777_2547_4f9d_8174_7d86181b8a7a);
+const OVERLAY_BALANCED: GUID = GUID::from_u128(0x00000000_0000_0000_0000_000000000000);
 
 #[derive(Clone, Copy)]
 enum PowerPlan {
@@ -51,6 +56,9 @@ enum Action {
     Hibernate,
     Restart,
     Shutdown,
+    LogOut,
+    ScreenSaver,
+    EnergySaver,
     Plan(PowerPlan),
     Status,
 }
@@ -65,14 +73,56 @@ impl FromStr for Action {
             "hibernate" => Ok(Self::Hibernate),
             "restart" => Ok(Self::Restart),
             "shutdown" => Ok(Self::Shutdown),
+            "logout" | "signout" | "log-out" => Ok(Self::LogOut),
+            "screensaver" | "screen-saver" => Ok(Self::ScreenSaver),
+            "energysaver" | "energy-saver" | "battery-saver" => Ok(Self::EnergySaver),
             "saver" | "efficiency" => Ok(Self::Plan(PowerPlan::Saver)),
             "balanced" => Ok(Self::Plan(PowerPlan::Balanced)),
             "performance" | "high" => Ok(Self::Plan(PowerPlan::Performance)),
             "status" => Ok(Self::Status),
             other => Err(WinError::invalid(format!(
-                "Unknown action: \"{other}\"\nUse: lock, sleep, hibernate, restart, shutdown, saver, balanced, performance, status"
+                "Unknown action: \"{other}\"\nUse: lock, sleep, hibernate, restart, shutdown, logout, screensaver, energysaver, saver, balanced, performance, status"
             ))),
         }
+    }
+}
+
+fn toggle_energy_saver() -> Result<bool> {
+    let dll = winutil::to_wide("powrprof.dll");
+    unsafe {
+        let hmod = LoadLibraryW(PCWSTR(dll.as_ptr()))
+            .map_err(|e| WinError::api("LoadLibraryW(powrprof.dll)", e))?;
+        let get_fn = GetProcAddress(
+            hmod,
+            windows::core::PCSTR(c"PowerGetEffectiveOverlayScheme".as_ptr().cast()),
+        );
+        let set_fn = GetProcAddress(
+            hmod,
+            windows::core::PCSTR(c"PowerSetActiveOverlayScheme".as_ptr().cast()),
+        );
+        let (Some(gf), Some(sf)) = (get_fn, set_fn) else {
+            let _ = windows::Win32::Foundation::FreeLibrary(hmod);
+            return Err(WinError::not_found(
+                "Power overlay APIs unavailable on this Windows build.",
+            ));
+        };
+        let get_overlay: unsafe extern "system" fn(*mut GUID) -> u32 = std::mem::transmute(gf);
+        let set_overlay: unsafe extern "system" fn(*const GUID) -> u32 = std::mem::transmute(sf);
+
+        let mut cur = GUID::zeroed();
+        let _ = get_overlay(&mut cur);
+        let enable_saver = cur != OVERLAY_BETTER_BATTERY;
+        let next = if enable_saver {
+            OVERLAY_BETTER_BATTERY
+        } else {
+            OVERLAY_BALANCED
+        };
+        let rc = set_overlay(&next);
+        let _ = windows::Win32::Foundation::FreeLibrary(hmod);
+        if rc != 0 {
+            return Err(WinError::api("PowerSetActiveOverlayScheme", rc));
+        }
+        Ok(enable_saver)
     }
 }
 
@@ -193,6 +243,39 @@ fn main() {
                 ) {
                     exit_windows(EWX_POWEROFF)?;
                 }
+            }
+            Action::LogOut => {
+                if winutil::msg_confirm_action(
+                    TITLE,
+                    "Sign out of Windows?",
+                    "All open apps will close and you will be returned to the sign-in screen.",
+                    "Sign Out",
+                    true,
+                ) {
+                    unsafe {
+                        ExitWindowsEx(EWX_LOGOFF, SHTDN_REASON_MAJOR_OTHER)
+                            .map_err(|e| WinError::api("ExitWindowsEx(EWX_LOGOFF)", e))?;
+                    }
+                }
+            }
+            Action::ScreenSaver => unsafe {
+                let _ = PostMessageW(
+                    HWND_BROADCAST,
+                    WM_SYSCOMMAND,
+                    windows::Win32::Foundation::WPARAM(SC_SCREENSAVE),
+                    windows::Win32::Foundation::LPARAM(0),
+                );
+            },
+            Action::EnergySaver => {
+                let enabled = toggle_energy_saver()?;
+                winutil::msg_info(
+                    TITLE,
+                    if enabled {
+                        "Power mode set to Best Power Efficiency."
+                    } else {
+                        "Power mode set to Balanced."
+                    },
+                );
             }
             Action::Plan(plan) => {
                 let guid = plan.guid();

@@ -37,7 +37,7 @@ cd winpal
 .\scripts\install.ps1
 ```
 
-The installer compiles all 10 tools in release mode (LTO + stripped), installs them to `%USERPROFILE%\.local\bin`, creates Start Menu shortcuts, and reloads Command Palette automatically.
+The installer compiles all 12 tools in release mode (LTO + stripped), installs them to `%USERPROFILE%\.local\bin`, creates Start Menu shortcuts, and reloads Command Palette automatically.
 
 Press **`Win + Alt + Space`** and try typing:
 - `maximize` / `left half` / `center`
@@ -58,7 +58,7 @@ Press **`Win + Alt + Space`** and try typing:
 .\scripts\install.ps1 -Tool shotctl
 ```
 
-Valid `-Tool` values: `all`, `winctl`, `caffctl`, `brightctl`, `audioctl`, `dispctl`, `powerctl`, `netctl`, `modectl`, `shotctl`, `colorctl`.
+Valid `-Tool` values: `all`, `winctl`, `caffctl`, `brightctl`, `audioctl`, `dispctl`, `powerctl`, `netctl`, `modectl`, `shotctl`, `colorctl`, `sysctl`, `notectl`.
 
 > **Execution policy note:** If PowerShell blocks `.ps1` scripts, run:
 > ```powershell
@@ -77,20 +77,22 @@ if ($current -notlike "*$bin*") {
 }
 ```
 
-## Included Tools (83 Command Palette Actions)
+## Included Tools (131 Command Palette Actions)
 
 | Tool | Actions | Native APIs Used | Start Menu Folder | Docs |
 | :--- | :---: | :--- | :--- | :--- |
-| **`winctl`** | 18 | Per-Monitor DPI v2, `DwmGetWindowAttribute`, `SetWindowPos` | `Window Management` | [tools/winctl](tools/winctl/README.md) |
+| **`winctl`** | 39 | Per-Monitor DPI v2, DWM insets, halves/thirds/quarters, restore, multi-monitor, virtual desktops, `IShellDispatch4::ToggleDesktop` | `Window Management` | [tools/winctl](tools/winctl/README.md) |
 | **`caffctl`** | 9 | Native `SetThreadExecutionState` self-daemon & Toolhelp32 | `Caffeinate` | [tools/caffctl](tools/caffctl/README.md) |
 | **`brightctl`** | 9 | Native WMI COM (`IWbemLocator` → `WmiMonitorBrightnessMethods`) | `Brightness` | [tools/brightctl](tools/brightctl/README.md) |
-| **`audioctl`** | 10 | Native Core Audio COM (`IMMDeviceEnumerator` → `IAudioEndpointVolume`) | `Audio Control` | [tools/audioctl](tools/audioctl/README.md) |
+| **`audioctl`** | 16 | Native Core Audio COM (`IAudioEndpointVolume`, `IAudioSessionManager2` per-app volume/mute) & media keys | `Audio Control` | [tools/audioctl](tools/audioctl/README.md) |
 | **`dispctl`** | 6 | Native `RegSetValueExW`, `SC_MONITORPOWER`, `ShellExecuteW` | `Display Control` | [tools/dispctl](tools/dispctl/README.md) |
-| **`powerctl`** | 9 | Native `LockWorkStation`, `SetSuspendState`, `PowerSetActiveScheme`, `ExitWindowsEx` | `Power Control` | [tools/powerctl](tools/powerctl/README.md) |
-| **`netctl`** | 6 | Native `UdpSocket`, Win32 Clipboard, `DnsFlushResolverCache`, `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
+| **`powerctl`** | 12 | Native `LockWorkStation`, `SetSuspendState`, `PowerSetActiveScheme`, `ExitWindowsEx`, Energy Saver, Screen Saver | `Power Control` | [tools/powerctl](tools/powerctl/README.md) |
+| **`netctl`** | 8 | Native `UdpSocket`, Win32 Clipboard, `DnsFlushResolverCache`, WinRT `Radio` (Wi-Fi/Bluetooth), `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
 | **`modectl`** | 5 | Composite workspace presets (`focus`, `presentation`, `away`, `bedtime`, `normal`) | `Modes` | [tools/modectl](tools/modectl/README.md) |
-| **`shotctl`** | 5 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
-| **`colorctl`** | 6 | Native live eyedropper, cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
+| **`shotctl`** | 6 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, Paste Latest Screenshot, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
+| **`colorctl`** | 10 | Native live eyedropper, cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract, lighten/darken/invert, WCAG contrast | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
+| **`sysctl`** | 6 | Native `SHEmptyRecycleBinW`, Explorer Hidden Files toggle, Hide/Quit Others, Restart Frontmost App | `System Control` | [tools/sysctl](tools/sysctl/README.md) |
+| **`notectl`** | 5 | Native Markdown scratchpad (`add`, `open`, `copy`, `clear`, `folder`) | `Quick Notes` | [tools/notectl](tools/notectl/README.md) |
 
 ## Reloading Command Palette & Uninstalling
 

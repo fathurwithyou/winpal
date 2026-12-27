@@ -1,7 +1,7 @@
 #![windows_subsystem = "windows"]
 
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::thread;
@@ -22,6 +22,9 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_CONTROL, VK_V,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetSystemMetrics, GetWindowRect, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
     SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
@@ -36,6 +39,7 @@ enum Action {
     Full,
     Window,
     Delay5,
+    PasteLatest,
     OpenFolder,
 }
 
@@ -48,12 +52,122 @@ impl FromStr for Action {
             "full" | "fullscreen" | "screen" => Ok(Self::Full),
             "window" | "win" => Ok(Self::Window),
             "delay" | "delay5" | "5s" => Ok(Self::Delay5),
+            "latest" | "paste-latest" | "paste" => Ok(Self::PasteLatest),
             "folder" | "open" => Ok(Self::OpenFolder),
             other => Err(WinError::invalid(format!(
-                "Unknown action: \"{other}\"\nUse: area, full, window, delay, folder"
+                "Unknown action: \"{other}\"\nUse: area, full, window, delay, paste-latest, folder"
             ))),
         }
     }
+}
+
+fn paste_latest_screenshot() -> Result<()> {
+    let dir = screenshots_dir();
+    let latest = std::fs::read_dir(&dir)
+        .map_err(|e| WinError::api("read_dir", e))?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+        })
+        .filter_map(|p| {
+            let m = p.metadata().ok()?.modified().ok()?;
+            Some((m, p))
+        })
+        .max_by_key(|(m, _)| *m)
+        .map(|(_, p)| p)
+        .ok_or_else(|| WinError::not_found("No PNG screenshots found in Pictures\\Screenshots."))?;
+
+    let file = File::open(&latest).map_err(|e| WinError::api("File::open", e))?;
+    let mut decoder = png::Decoder::new(BufReader::new(file));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder
+        .read_info()
+        .map_err(|e| WinError::api("png::read_info", e))?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader
+        .next_frame(&mut buf)
+        .map_err(|e| WinError::api("png::next_frame", e))?;
+    let bytes = &buf[..info.buffer_size()];
+    let w = info.width as usize;
+    let h = info.height as usize;
+
+    let stride = match info.color_type {
+        png::ColorType::Rgba => 4,
+        png::ColorType::Rgb => 3,
+        png::ColorType::Grayscale => 1,
+        png::ColorType::GrayscaleAlpha => 2,
+        _ => return Err(WinError::invalid("Unsupported PNG format")),
+    };
+
+    let mut bgra_bottom_up = vec![0u8; w * h * 4];
+    for y in 0..h {
+        let dst_row = (h - 1 - y) * w * 4;
+        let src_row = y * w * stride;
+        for x in 0..w {
+            let s = src_row + x * stride;
+            let d = dst_row + x * 4;
+            let (r, g, b, a) = match stride {
+                4 => (bytes[s], bytes[s + 1], bytes[s + 2], bytes[s + 3]),
+                3 => (bytes[s], bytes[s + 1], bytes[s + 2], 255),
+                2 => (bytes[s], bytes[s], bytes[s], bytes[s + 1]),
+                _ => (bytes[s], bytes[s], bytes[s], 255),
+            };
+            bgra_bottom_up[d] = b;
+            bgra_bottom_up[d + 1] = g;
+            bgra_bottom_up[d + 2] = r;
+            bgra_bottom_up[d + 3] = a;
+        }
+    }
+
+    copy_dib_to_clipboard(w as i32, h as i32, &bgra_bottom_up);
+    thread::sleep(Duration::from_millis(80));
+    let inputs = [
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_CONTROL,
+                    ..Default::default()
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_V,
+                    ..Default::default()
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_V,
+                    dwFlags: KEYEVENTF_KEYUP,
+                    ..Default::default()
+                },
+            },
+        },
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VK_CONTROL,
+                    dwFlags: KEYEVENTF_KEYUP,
+                    ..Default::default()
+                },
+            },
+        },
+    ];
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+    Ok(())
 }
 
 struct ScreenDc(HDC);
@@ -313,6 +427,7 @@ fn main() {
                     &format!("Saved & copied to clipboard:\n{}", out.display()),
                 );
             }
+            Action::PasteLatest => paste_latest_screenshot()?,
         }
         Ok(())
     });

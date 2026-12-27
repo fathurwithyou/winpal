@@ -192,6 +192,38 @@ impl Rgb {
             .map(|(name, _)| *name)
             .unwrap_or("unknown")
     }
+
+    fn adjust_lightness(self, delta: f64) -> Self {
+        let (h, s, l) = self.to_hsl();
+        Self::from_hsl(
+            f64::from(h),
+            f64::from(s),
+            (f64::from(l) + delta).clamp(0.0, 100.0),
+        )
+    }
+
+    const fn invert(self) -> Self {
+        Self::new(255 - self.r, 255 - self.g, 255 - self.b)
+    }
+
+    fn luminance(self) -> f64 {
+        let lin = |c: u8| {
+            let v = f64::from(c) / 255.0;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * lin(self.r) + 0.7152 * lin(self.g) + 0.0722 * lin(self.b)
+    }
+
+    fn contrast_ratio(self, other: Self) -> f64 {
+        let l1 = self.luminance();
+        let l2 = other.luminance();
+        let (hi, lo) = if l1 >= l2 { (l1, l2) } else { (l2, l1) };
+        (hi + 0.05) / (lo + 0.05)
+    }
 }
 
 impl fmt::Display for Rgb {
@@ -296,6 +328,10 @@ enum Action {
     Generate,
     Name(Option<String>),
     Extract(Option<PathBuf>),
+    Lighten(Option<String>),
+    Darken(Option<String>),
+    Invert(Option<String>),
+    Contrast(Option<String>, Option<String>),
 }
 
 impl Action {
@@ -303,16 +339,21 @@ impl Action {
         let Some(cmd) = args.get(1) else {
             return Ok(Self::Pick);
         };
-        let rest = args.get(2).cloned();
+        let arg1 = args.get(2).cloned();
+        let arg2 = args.get(3).cloned();
         match cmd.trim().to_ascii_lowercase().as_str() {
             "pick" | "eyedropper" => Ok(Self::Pick),
             "cursor" | "pixel" => Ok(Self::Cursor),
-            "convert" => Ok(Self::Convert(rest)),
+            "convert" => Ok(Self::Convert(arg1)),
             "generate" | "palette" | "random" => Ok(Self::Generate),
-            "name" | "names" => Ok(Self::Name(rest)),
-            "extract" | "image" => Ok(Self::Extract(rest.map(PathBuf::from))),
+            "name" | "names" => Ok(Self::Name(arg1)),
+            "extract" | "image" => Ok(Self::Extract(arg1.map(PathBuf::from))),
+            "lighten" => Ok(Self::Lighten(arg1)),
+            "darken" => Ok(Self::Darken(arg1)),
+            "invert" => Ok(Self::Invert(arg1)),
+            "contrast" | "wcag" => Ok(Self::Contrast(arg1, arg2)),
             other => Err(WinError::invalid(format!(
-                "Unknown action: \"{other}\"\nUse: pick, cursor, convert, generate, name, extract"
+                "Unknown action: \"{other}\"\nUse: pick, cursor, convert, generate, name, extract, lighten, darken, invert, contrast"
             ))),
         }
     }
@@ -714,6 +755,89 @@ fn main() {
             );
             Ok(())
         }
+        Action::Lighten(input) => {
+            let Some(raw) = input.or_else(|| {
+                winutil::prompt_input("Lighten Color", "Enter color to lighten (+15%):", "#1E90FF")
+            }) else {
+                return Ok(());
+            };
+            let out = raw.parse::<Rgb>()?.adjust_lightness(15.0);
+            winutil::set_clipboard_text(&out.hex())?;
+            winutil::msg_info(
+                "Lighten Color",
+                &format!("Copied {} to clipboard\n\n{out}", out.hex()),
+            );
+            Ok(())
+        }
+        Action::Darken(input) => {
+            let Some(raw) = input.or_else(|| {
+                winutil::prompt_input("Darken Color", "Enter color to darken (-15%):", "#1E90FF")
+            }) else {
+                return Ok(());
+            };
+            let out = raw.parse::<Rgb>()?.adjust_lightness(-15.0);
+            winutil::set_clipboard_text(&out.hex())?;
+            winutil::msg_info(
+                "Darken Color",
+                &format!("Copied {} to clipboard\n\n{out}", out.hex()),
+            );
+            Ok(())
+        }
+        Action::Invert(input) => {
+            let Some(raw) = input.or_else(|| {
+                winutil::prompt_input("Invert Color", "Enter color to invert:", "#1E90FF")
+            }) else {
+                return Ok(());
+            };
+            let out = raw.parse::<Rgb>()?.invert();
+            winutil::set_clipboard_text(&out.hex())?;
+            winutil::msg_info(
+                "Invert Color",
+                &format!("Copied {} to clipboard\n\n{out}", out.hex()),
+            );
+            Ok(())
+        }
+        Action::Contrast(c1_in, c2_in) => {
+            let (raw1, raw2) = match (c1_in, c2_in) {
+                (Some(a), Some(b)) => (a, b),
+                _ => {
+                    let Some(pair) = winutil::prompt_input(
+                        "WCAG Contrast",
+                        "Enter two colors separated by space (e.g. #FFFFFF #1E90FF):",
+                        "#FFFFFF #1E90FF",
+                    ) else {
+                        return Ok(());
+                    };
+                    let mut parts = pair.split_whitespace();
+                    let Some(a) = parts.next() else {
+                        return Ok(());
+                    };
+                    let Some(b) = parts.next() else {
+                        return Err(WinError::invalid(
+                            "Please enter two colors separated by a space.",
+                        ));
+                    };
+                    (a.to_string(), b.to_string())
+                }
+            };
+            let a: Rgb = raw1.parse()?;
+            let b: Rgb = raw2.parse()?;
+            let ratio = a.contrast_ratio(b);
+            let aa_norm = if ratio >= 4.5 { "PASS" } else { "FAIL" };
+            let aa_large = if ratio >= 3.0 { "PASS" } else { "FAIL" };
+            let aaa_norm = if ratio >= 7.0 { "PASS" } else { "FAIL" };
+            let summary = format!("{ratio:.2}:1");
+            winutil::set_clipboard_text(&summary)?;
+            winutil::msg_info(
+                "WCAG Contrast",
+                &format!(
+                    "{} vs {}\nRatio: {summary} (copied)\n\nAA Normal (>=4.5): {aa_norm}\nAA Large  (>=3.0): {aa_large}\nAAA Normal (>=7.0): {aaa_norm}",
+                    a.hex(),
+                    b.hex()
+                ),
+            );
+            Ok(())
+        }
     });
 }
 
@@ -736,5 +860,14 @@ mod tests {
         assert_eq!("coral".parse::<Rgb>().unwrap(), Rgb::new(255, 127, 80));
         assert_eq!(Rgb::new(255, 99, 71).nearest_name(), "tomato");
         assert!("notacolor".parse::<Rgb>().is_err());
+    }
+
+    #[test]
+    fn computes_invert_and_wcag_contrast() {
+        assert_eq!(Rgb::new(0, 0, 0).invert(), Rgb::new(255, 255, 255));
+        let bw = Rgb::new(0, 0, 0).contrast_ratio(Rgb::new(255, 255, 255));
+        assert!((bw - 21.0).abs() < 0.01);
+        let same = Rgb::new(100, 100, 100).contrast_ratio(Rgb::new(100, 100, 100));
+        assert!((same - 1.0).abs() < 0.01);
     }
 }

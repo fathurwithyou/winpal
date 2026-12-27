@@ -12,6 +12,8 @@ members = [
     "tools/modectl",
     "tools/shotctl",
     "tools/colorctl",
+    "tools/sysctl",
+    "tools/notectl",
 ]
 
 [workspace.package]

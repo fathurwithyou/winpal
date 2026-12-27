@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl")]
+    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl", "sysctl", "notectl")]
     [string]$Tool = "all",
     [switch]$NoReload
 )
@@ -30,6 +30,8 @@ if ($Tool -in @("all", "netctl"))    { Remove-Tool -FolderName "Network Control"
 if ($Tool -in @("all", "modectl"))   { Remove-Tool -FolderName "Modes"             -Files @("modectl.exe") }
 if ($Tool -in @("all", "shotctl"))   { Remove-Tool -FolderName "Screenshots"       -Files @("shotctl.exe") }
 if ($Tool -in @("all", "colorctl"))  { Remove-Tool -FolderName "Color Picker"      -Files @("colorctl.exe") }
+if ($Tool -in @("all", "sysctl"))    { Remove-Tool -FolderName "System Control"    -Files @("sysctl.exe") }
+if ($Tool -in @("all", "notectl"))   { Remove-Tool -FolderName "Quick Notes"       -Files @("notectl.exe") }
 
 if ($Tool -eq "all") {
     Remove-Item (Join-Path $env:USERPROFILE ".local\share\winpal") -Recurse -Force -ErrorAction SilentlyContinue

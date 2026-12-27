@@ -1,5 +1,5 @@
 param(
-    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl")]
+    [ValidateSet("all", "winctl", "caffctl", "brightctl", "audioctl", "dispctl", "powerctl", "netctl", "modectl", "shotctl", "colorctl", "sysctl", "notectl")]
     [string]$Tool = "all",
     [switch]$NoReload
 )
@@ -25,7 +25,12 @@ if (-not (Test-Path $iconDir)) {
 
 $srcIcons = Join-Path $repoRoot "assets\icons"
 if (Test-Path $srcIcons) {
-    Copy-Item (Join-Path $srcIcons "*.ico") $iconDir -Force
+    Get-ChildItem $srcIcons -Filter "*.ico" | ForEach-Object {
+        $dst = Join-Path $iconDir $_.Name
+        if (-not (Test-Path $dst) -or (Get-Item $dst).Length -ne $_.Length) {
+            Copy-Item $_.FullName $dst -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 
 function Get-Icon {
@@ -91,24 +96,45 @@ if ($Tool -in @("all", "winctl")) {
     Write-Host "`n=== Installing winctl ===" -ForegroundColor Yellow
     $exe = Install-Bin "winctl"
     $items = @(
-        @{ Name = "Maximize Window.lnk";      Args = "maximize";    Desc = "Maximize the active window" }
-        @{ Name = "Unmaximize Window.lnk";    Args = "unmaximize";  Desc = "Restore or resize active window to 75% centered" }
-        @{ Name = "Minimize Window.lnk";      Args = "minimize";    Desc = "Minimize the active window" }
-        @{ Name = "Center Window.lnk";        Args = "center";      Desc = "Center active window at 80% of work area" }
-        @{ Name = "Almost Maximize.lnk";      Args = "almostmax";   Desc = "Resize active window to 92% centered" }
-        @{ Name = "Make Larger.lnk";          Args = "larger";      Desc = "Increase active window size by 15%" }
-        @{ Name = "Make Smaller.lnk";         Args = "smaller";     Desc = "Decrease active window size by 15%" }
-        @{ Name = "Left Half.lnk";            Args = "left";        Desc = "Snap active window to left half" }
-        @{ Name = "Right Half.lnk";           Args = "right";       Desc = "Snap active window to right half" }
-        @{ Name = "Top Half.lnk";             Args = "top";         Desc = "Snap active window to top half" }
-        @{ Name = "Bottom Half.lnk";          Args = "bottom";      Desc = "Snap active window to bottom half" }
-        @{ Name = "Top Left Quarter.lnk";     Args = "topleft";     Desc = "Snap active window to top-left quarter" }
-        @{ Name = "Top Right Quarter.lnk";    Args = "topright";    Desc = "Snap active window to top-right quarter" }
-        @{ Name = "Bottom Left Quarter.lnk";  Args = "bottomleft";  Desc = "Snap active window to bottom-left quarter" }
-        @{ Name = "Bottom Right Quarter.lnk"; Args = "bottomright"; Desc = "Snap active window to bottom-right quarter" }
-        @{ Name = "Snap Layouts.lnk";         Args = "snaplayouts"; Desc = "Open Windows Snap Layouts (Win + Z)" }
-        @{ Name = "Native Split Left.lnk";    Args = "splitleft";   Desc = "Native Windows snap left (Win + Left)" }
-        @{ Name = "Native Split Right.lnk";   Args = "splitright";  Desc = "Native Windows snap right (Win + Right)" }
+        @{ Name = "Maximize Window.lnk";        Args = "maximize";        Desc = "Maximize the active window" }
+        @{ Name = "Unmaximize Window.lnk";      Args = "unmaximize";      Desc = "Restore or resize active window to 75% centered" }
+        @{ Name = "Restore Previous Window.lnk"; Args = "restore";        Desc = "Restore window to its previous size and position" }
+        @{ Name = "Minimize Window.lnk";        Args = "minimize";        Desc = "Minimize the active window" }
+        @{ Name = "Center Window.lnk";          Args = "center";          Desc = "Center active window at 80% of work area" }
+        @{ Name = "Almost Maximize.lnk";        Args = "almostmax";       Desc = "Resize active window to 92% centered" }
+        @{ Name = "Reasonable Size.lnk";        Args = "reasonable";      Desc = "Resize active window to comfortable 65% x 80% centered" }
+        @{ Name = "Maximize Height.lnk";        Args = "maxheight";       Desc = "Maximize active window height" }
+        @{ Name = "Maximize Width.lnk";         Args = "maxwidth";        Desc = "Maximize active window width" }
+        @{ Name = "Toggle Fullscreen.lnk";      Args = "fullscreen";      Desc = "Toggle borderless fullscreen for active window" }
+        @{ Name = "Make Larger.lnk";            Args = "larger";          Desc = "Increase active window size by 15%" }
+        @{ Name = "Make Smaller.lnk";           Args = "smaller";         Desc = "Decrease active window size by 15%" }
+        @{ Name = "Left Half.lnk";              Args = "left";            Desc = "Snap active window to left half" }
+        @{ Name = "Right Half.lnk";             Args = "right";           Desc = "Snap active window to right half" }
+        @{ Name = "Top Half.lnk";               Args = "top";             Desc = "Snap active window to top half" }
+        @{ Name = "Bottom Half.lnk";            Args = "bottom";          Desc = "Snap active window to bottom half" }
+        @{ Name = "Center Half.lnk";            Args = "centerhalf";      Desc = "Snap active window to center 50% width" }
+        @{ Name = "First Third.lnk";            Args = "firstthird";      Desc = "Snap active window to left third" }
+        @{ Name = "Center Third.lnk";           Args = "centerthird";     Desc = "Snap active window to center third" }
+        @{ Name = "Last Third.lnk";             Args = "lastthird";       Desc = "Snap active window to right third" }
+        @{ Name = "First Two Thirds.lnk";       Args = "firsttwothirds";  Desc = "Snap active window to left two thirds" }
+        @{ Name = "Last Two Thirds.lnk";        Args = "lasttwothirds";   Desc = "Snap active window to right two thirds" }
+        @{ Name = "Top Left Quarter.lnk";       Args = "topleft";         Desc = "Snap active window to top-left quarter" }
+        @{ Name = "Top Right Quarter.lnk";      Args = "topright";        Desc = "Snap active window to top-right quarter" }
+        @{ Name = "Bottom Left Quarter.lnk";    Args = "bottomleft";      Desc = "Snap active window to bottom-left quarter" }
+        @{ Name = "Bottom Right Quarter.lnk";   Args = "bottomright";     Desc = "Snap active window to bottom-right quarter" }
+        @{ Name = "Move to Next Display.lnk";   Args = "nextdisplay";     Desc = "Move active window to next monitor" }
+        @{ Name = "Move to Previous Display.lnk"; Args = "prevdisplay";   Desc = "Move active window to previous monitor" }
+        @{ Name = "Focus Next App Window.lnk";  Args = "focusnext";       Desc = "Cycle to next window of the same app" }
+        @{ Name = "Focus Previous App Window.lnk"; Args = "focusprev";    Desc = "Cycle to previous window of the same app" }
+        @{ Name = "Minimize on This Display.lnk"; Args = "minimizedisplay"; Desc = "Minimize all windows on current monitor" }
+        @{ Name = "Show Desktop.lnk";           Args = "showdesktop";     Desc = "Toggle Show Desktop" }
+        @{ Name = "Next Virtual Desktop.lnk";   Args = "desktopnext";     Desc = "Switch to next Virtual Desktop" }
+        @{ Name = "Previous Virtual Desktop.lnk"; Args = "desktopprev";   Desc = "Switch to previous Virtual Desktop" }
+        @{ Name = "New Virtual Desktop.lnk";    Args = "desktopnew";      Desc = "Create a new Virtual Desktop" }
+        @{ Name = "Close Virtual Desktop.lnk";  Args = "desktopclose";    Desc = "Close current Virtual Desktop" }
+        @{ Name = "Snap Layouts.lnk";           Args = "snaplayouts";     Desc = "Open Windows Snap Layouts (Win + Z)" }
+        @{ Name = "Native Split Left.lnk";      Args = "splitleft";       Desc = "Native Windows snap left (Win + Left)" }
+        @{ Name = "Native Split Right.lnk";     Args = "splitright";      Desc = "Native Windows snap right (Win + Right)" }
     )
     Install-Shortcuts -FolderName "Window Management" -TargetExe $exe -IconLocation (Get-Icon "window") -Items $items
 }
@@ -161,16 +187,22 @@ if ($Tool -in @("all", "audioctl")) {
     Write-Host "`n=== Installing audioctl ===" -ForegroundColor Yellow
     $exe = Install-Bin "audioctl"
     $items = @(
-        @{ Name = "Audio Mute Toggle.lnk"; Args = "mute";   Desc = "Toggle master audio mute" }
-        @{ Name = "Mic Mute Toggle.lnk";   Args = "mic";    Desc = "Toggle default microphone mute"; Icon = (Get-Icon "mic") }
-        @{ Name = "Volume Custom.lnk";     Args = "custom"; Desc = "Prompt for custom volume (0-100, +10, -10)" }
-        @{ Name = "Volume 25%.lnk";        Args = "25";     Desc = "Set master volume to 25%" }
-        @{ Name = "Volume 50%.lnk";        Args = "50";     Desc = "Set master volume to 50%" }
-        @{ Name = "Volume 75%.lnk";        Args = "75";     Desc = "Set master volume to 75%" }
-        @{ Name = "Volume 100%.lnk";       Args = "100";    Desc = "Set master volume to 100%" }
-        @{ Name = "Volume +10%.lnk";       Args = "+10";    Desc = "Increase master volume by 10%" }
-        @{ Name = "Volume -10%.lnk";       Args = "-10";    Desc = "Decrease master volume by 10%" }
-        @{ Name = "Audio Status.lnk";      Args = "status"; Desc = "Show current volume and mute status" }
+        @{ Name = "Audio Mute Toggle.lnk";  Args = "mute";     Desc = "Toggle master audio mute" }
+        @{ Name = "Mic Mute Toggle.lnk";    Args = "mic";      Desc = "Toggle default microphone mute"; Icon = (Get-Icon "mic") }
+        @{ Name = "Active App Mute.lnk";    Args = "app-mute"; Desc = "Mute or unmute the currently focused app" }
+        @{ Name = "Active App Volume +10%.lnk"; Args = "app-up"; Desc = "Increase focused app volume by 10%" }
+        @{ Name = "Active App Volume -10%.lnk"; Args = "app-down"; Desc = "Decrease focused app volume by 10%" }
+        @{ Name = "Media Play Pause.lnk";   Args = "play";     Desc = "Play or pause active media" }
+        @{ Name = "Media Next Track.lnk";   Args = "next";     Desc = "Skip to next media track" }
+        @{ Name = "Media Previous Track.lnk"; Args = "prev";   Desc = "Go to previous media track" }
+        @{ Name = "Volume Custom.lnk";      Args = "custom";   Desc = "Prompt for custom volume (0-100, +10, -10)" }
+        @{ Name = "Volume 25%.lnk";         Args = "25";       Desc = "Set master volume to 25%" }
+        @{ Name = "Volume 50%.lnk";         Args = "50";       Desc = "Set master volume to 50%" }
+        @{ Name = "Volume 75%.lnk";         Args = "75";       Desc = "Set master volume to 75%" }
+        @{ Name = "Volume 100%.lnk";        Args = "100";      Desc = "Set master volume to 100%" }
+        @{ Name = "Volume +10%.lnk";        Args = "+10";      Desc = "Increase master volume by 10%" }
+        @{ Name = "Volume -10%.lnk";        Args = "-10";      Desc = "Decrease master volume by 10%" }
+        @{ Name = "Audio Status.lnk";       Args = "status";   Desc = "Show current volume and mute status" }
     )
     Install-Shortcuts -FolderName "Audio Control" -TargetExe $exe -IconLocation (Get-Icon "audio") -Items $items
 }
@@ -198,6 +230,9 @@ if ($Tool -in @("all", "powerctl")) {
         @{ Name = "Hibernate PC.lnk";           Args = "hibernate";   Desc = "Hibernate the PC"; Icon = (Get-Icon "sleep") }
         @{ Name = "Restart PC.lnk";             Args = "restart";     Desc = "Restart the PC (with confirmation)"; Icon = (Get-Icon "restart") }
         @{ Name = "Shutdown PC.lnk";            Args = "shutdown";    Desc = "Shut down the PC (with confirmation)"; Icon = (Get-Icon "power") }
+        @{ Name = "Log Out.lnk";                Args = "logout";      Desc = "Sign out of Windows (with confirmation)"; Icon = (Get-Icon "lock") }
+        @{ Name = "Show Screen Saver.lnk";      Args = "screensaver"; Desc = "Start Windows Screen Saver"; Icon = (Get-Icon "sleep") }
+        @{ Name = "Toggle Energy Saver.lnk";    Args = "energysaver"; Desc = "Toggle Best Power Efficiency / Balanced power mode"; Icon = (Get-Icon "power") }
         @{ Name = "Power Plan Saver.lnk";       Args = "saver";       Desc = "Activate Power Saver plan"; Icon = (Get-Icon "power") }
         @{ Name = "Power Plan Balanced.lnk";    Args = "balanced";    Desc = "Activate Balanced power plan"; Icon = (Get-Icon "power") }
         @{ Name = "Power Plan Performance.lnk"; Args = "performance"; Desc = "Activate High Performance power plan"; Icon = (Get-Icon "power") }
@@ -212,6 +247,8 @@ if ($Tool -in @("all", "netctl")) {
     $items = @(
         @{ Name = "Copy Tailscale IP.lnk"; Args = "copy-tailscale";   Desc = "Copy Tailscale IPv4 address to clipboard" }
         @{ Name = "Copy Local IP.lnk";     Args = "copy-ip";          Desc = "Copy active local IPv4 address to clipboard" }
+        @{ Name = "Toggle Wi-Fi.lnk";      Args = "wifi";             Desc = "Toggle Wi-Fi radio on or off" }
+        @{ Name = "Toggle Bluetooth.lnk";  Args = "bluetooth";        Desc = "Toggle Bluetooth radio on or off" }
         @{ Name = "Tailscale Status.lnk";  Args = "tailscale-status"; Desc = "Show Tailscale network status" }
         @{ Name = "Tailscale Up.lnk";      Args = "tailscale-up";     Desc = "Connect Tailscale" }
         @{ Name = "Tailscale Down.lnk";    Args = "tailscale-down";   Desc = "Disconnect Tailscale" }
@@ -237,11 +274,12 @@ if ($Tool -in @("all", "shotctl")) {
     Write-Host "`n=== Installing shotctl ===" -ForegroundColor Yellow
     $exe = Install-Bin "shotctl"
     $items = @(
-        @{ Name = "Screenshot Area (Snip).lnk";   Args = "area";   Desc = "Open Windows Snipping Tool overlay (Win+Shift+S)" }
-        @{ Name = "Screenshot Fullscreen.lnk";    Args = "full";   Desc = "Capture full screen, save PNG, and copy to clipboard" }
-        @{ Name = "Screenshot Active Window.lnk"; Args = "window"; Desc = "Capture active window, save PNG, and copy to clipboard" }
-        @{ Name = "Screenshot Delay 5s.lnk";      Args = "delay";  Desc = "Wait 5s then capture full screen" }
-        @{ Name = "Open Screenshots Folder.lnk";  Args = "folder"; Desc = "Open Pictures\\Screenshots in Explorer" }
+        @{ Name = "Screenshot Area (Snip).lnk";   Args = "area";        Desc = "Open Windows Snipping Tool overlay (Win+Shift+S)" }
+        @{ Name = "Screenshot Fullscreen.lnk";    Args = "full";        Desc = "Capture full screen, save PNG, and copy to clipboard" }
+        @{ Name = "Screenshot Active Window.lnk"; Args = "window";      Desc = "Capture active window, save PNG, and copy to clipboard" }
+        @{ Name = "Screenshot Delay 5s.lnk";      Args = "delay";       Desc = "Wait 5s then capture full screen" }
+        @{ Name = "Paste Latest Screenshot.lnk";  Args = "paste-latest"; Desc = "Copy newest screenshot to clipboard and paste it" }
+        @{ Name = "Open Screenshots Folder.lnk";  Args = "folder";      Desc = "Open Pictures\\Screenshots in Explorer" }
     )
     Install-Shortcuts -FolderName "Screenshots" -TargetExe $exe -IconLocation (Get-Icon "screenshot") -Items $items
 }
@@ -250,14 +288,45 @@ if ($Tool -in @("all", "colorctl")) {
     Write-Host "`n=== Installing colorctl ===" -ForegroundColor Yellow
     $exe = Install-Bin "colorctl"
     $items = @(
-        @{ Name = "Pick Color.lnk";               Args = "pick";     Desc = "Launch PowerToys Color Picker eyedropper (Win+Shift+C)" }
+        @{ Name = "Pick Color.lnk";               Args = "pick";     Desc = "Native live floating color eyedropper" }
         @{ Name = "Pick Pixel Under Cursor.lnk";  Args = "cursor";   Desc = "Sample pixel under cursor and copy HEX to clipboard" }
         @{ Name = "Convert Color.lnk";            Args = "convert";  Desc = "Convert HEX, RGB, HSL, or CSS name to all formats" }
         @{ Name = "Generate Colors.lnk";          Args = "generate"; Desc = "Generate a harmonious 5-color palette" }
         @{ Name = "Color Names.lnk";              Args = "name";     Desc = "Find nearest CSS color name for any HEX/RGB color" }
         @{ Name = "Extract Color from Image.lnk"; Args = "extract";  Desc = "Extract top 5 dominant colors from a PNG image" }
+        @{ Name = "Lighten Color.lnk";            Args = "lighten";  Desc = "Lighten a color by 15% and copy HEX" }
+        @{ Name = "Darken Color.lnk";             Args = "darken";   Desc = "Darken a color by 15% and copy HEX" }
+        @{ Name = "Invert Color.lnk";             Args = "invert";   Desc = "Invert a color and copy HEX" }
+        @{ Name = "Check Color Contrast.lnk";     Args = "contrast"; Desc = "Check WCAG AA/AAA contrast ratio between two colors" }
     )
     Install-Shortcuts -FolderName "Color Picker" -TargetExe $exe -IconLocation (Get-Icon "color") -Items $items
+}
+
+if ($Tool -in @("all", "sysctl")) {
+    Write-Host "`n=== Installing sysctl ===" -ForegroundColor Yellow
+    $exe = Install-Bin "sysctl"
+    $items = @(
+        @{ Name = "Empty Recycle Bin.lnk";     Args = "empty-trash";  Desc = "Permanently empty the Recycle Bin (with confirmation)" }
+        @{ Name = "Open Recycle Bin.lnk";      Args = "open-trash";   Desc = "Open the Recycle Bin in File Explorer" }
+        @{ Name = "Toggle Hidden Files.lnk";   Args = "hidden-files"; Desc = "Show or hide hidden files in File Explorer" }
+        @{ Name = "Hide Other Apps.lnk";       Args = "hide-others";  Desc = "Minimize all windows except the active app" }
+        @{ Name = "Quit Other Apps.lnk";       Args = "quit-others";  Desc = "Close all other windows gracefully (with confirmation)" }
+        @{ Name = "Restart Frontmost App.lnk"; Args = "restart-app";  Desc = "Close and relaunch the currently focused desktop app" }
+    )
+    Install-Shortcuts -FolderName "System Control" -TargetExe $exe -IconLocation (Get-Icon "sys") -Items $items
+}
+
+if ($Tool -in @("all", "notectl")) {
+    Write-Host "`n=== Installing notectl ===" -ForegroundColor Yellow
+    $exe = Install-Bin "notectl"
+    $items = @(
+        @{ Name = "Quick Note.lnk";        Args = "add";    Desc = "Append a timestamped note to scratchpad.md" }
+        @{ Name = "Open Scratchpad.lnk";   Args = "open";   Desc = "Open scratchpad.md in your default editor" }
+        @{ Name = "Copy Scratchpad.lnk";   Args = "copy";   Desc = "Copy scratchpad.md contents to clipboard" }
+        @{ Name = "Clear Scratchpad.lnk";  Args = "clear";  Desc = "Clear scratchpad.md (with confirmation)" }
+        @{ Name = "Open Notes Folder.lnk"; Args = "folder"; Desc = "Open WinPal Notes folder in Explorer" }
+    )
+    Install-Shortcuts -FolderName "Quick Notes" -TargetExe $exe -IconLocation (Get-Icon "notes") -Items $items
 }
 
 if (-not $NoReload) {

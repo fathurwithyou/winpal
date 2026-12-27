@@ -126,6 +126,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "notectl"
+version = "1.0.0"
+dependencies = [
+ "windows",
+ "winutil",
+]
+
+[[package]]
 name = "png"
 version = "0.17.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -191,6 +199,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sysctl"
+version = "1.0.0"
+dependencies = [
+ "windows",
+ "winutil",
+]
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -201,6 +217,7 @@ name = "winctl"
 version = "1.0.0"
 dependencies = [
  "windows",
+ "winutil",
 ]
 
 [[package]]

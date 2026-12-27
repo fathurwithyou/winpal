@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use windows::core::{PCSTR, PCWSTR};
+use windows::Devices::Radios::{Radio, RadioKind, RadioState};
 use windows::Win32::Foundation::FreeLibrary;
+use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use winutil::{Result, WinError};
 
@@ -18,6 +20,8 @@ enum Action {
     TailscaleUp,
     TailscaleDown,
     FlushDns,
+    ToggleWifi,
+    ToggleBluetooth,
 }
 
 impl FromStr for Action {
@@ -31,8 +35,10 @@ impl FromStr for Action {
             "tailscale-up" | "ts-up" => Ok(Self::TailscaleUp),
             "tailscale-down" | "ts-down" => Ok(Self::TailscaleDown),
             "flush-dns" | "dns" => Ok(Self::FlushDns),
+            "wifi" | "toggle-wifi" => Ok(Self::ToggleWifi),
+            "bluetooth" | "bt" | "toggle-bluetooth" => Ok(Self::ToggleBluetooth),
             other => Err(WinError::invalid(format!(
-                "Unknown action: \"{other}\"\nUse: copy-tailscale, copy-ip, tailscale-status, tailscale-up, tailscale-down, flush-dns"
+                "Unknown action: \"{other}\"\nUse: copy-tailscale, copy-ip, tailscale-status, tailscale-up, tailscale-down, flush-dns, wifi, bluetooth"
             ))),
         }
     }
@@ -88,6 +94,50 @@ fn flush_dns_native() -> Result<()> {
     }
 }
 
+fn toggle_radio(kind: RadioKind, label: &str) -> Result<bool> {
+    unsafe {
+        CoInitializeEx(None, COINIT_MULTITHREADED)
+            .ok()
+            .map_err(|e| WinError::api("CoInitializeEx", e))?;
+    }
+    let result = (|| -> Result<bool> {
+        let _ = Radio::RequestAccessAsync()
+            .map_err(|e| WinError::api("Radio::RequestAccessAsync", e))?
+            .get();
+        let radios = Radio::GetRadiosAsync()
+            .map_err(|e| WinError::api("Radio::GetRadiosAsync", e))?
+            .get()
+            .map_err(|e| WinError::api("GetRadiosAsync::get", e))?;
+
+        let mut target_on = None;
+        for radio in radios {
+            if radio.Kind().ok() != Some(kind) {
+                continue;
+            }
+            let cur = radio
+                .State()
+                .map_err(|e| WinError::api("Radio::State", e))?;
+            let next_on = cur != RadioState::On;
+            let next_state = if next_on {
+                RadioState::On
+            } else {
+                RadioState::Off
+            };
+            radio
+                .SetStateAsync(next_state)
+                .map_err(|e| WinError::api("Radio::SetStateAsync", e))?
+                .get()
+                .map_err(|e| WinError::api("SetStateAsync::get", e))?;
+            target_on = Some(next_on);
+        }
+        target_on.ok_or_else(|| WinError::not_found(format!("No {label} radio found on this PC.")))
+    })();
+    unsafe {
+        CoUninitialize();
+    }
+    result
+}
+
 fn main() {
     let Some(arg) = std::env::args().nth(1) else {
         return;
@@ -133,6 +183,28 @@ fn main() {
                 winutil::msg_info(
                     TITLE,
                     "Successfully flushed the Windows DNS Resolver Cache.",
+                );
+            }
+            Action::ToggleWifi => {
+                let on = toggle_radio(RadioKind::WiFi, "Wi-Fi")?;
+                winutil::msg_info(
+                    TITLE,
+                    if on {
+                        "Wi-Fi is now ON."
+                    } else {
+                        "Wi-Fi is now OFF."
+                    },
+                );
+            }
+            Action::ToggleBluetooth => {
+                let on = toggle_radio(RadioKind::Bluetooth, "Bluetooth")?;
+                winutil::msg_info(
+                    TITLE,
+                    if on {
+                        "Bluetooth is now ON."
+                    } else {
+                        "Bluetooth is now OFF."
+                    },
                 );
             }
         }

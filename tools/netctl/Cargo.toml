@@ -8,6 +8,10 @@ repository.workspace = true
 [dependencies]
 winutil.workspace = true
 windows = { workspace = true, features = [
+    "Devices_Radios",
+    "Foundation",
+    "Foundation_Collections",
     "Win32_Foundation",
+    "Win32_System_Com",
     "Win32_System_LibraryLoader",
 ] }
