@@ -31,6 +31,10 @@ if ($Tool -in @("all", "modectl"))   { Remove-Tool -FolderName "Modes"          
 if ($Tool -in @("all", "shotctl"))   { Remove-Tool -FolderName "Screenshots"       -Files @("shotctl.exe") }
 if ($Tool -in @("all", "colorctl"))  { Remove-Tool -FolderName "Color Picker"      -Files @("colorctl.exe") }
 
+if ($Tool -eq "all") {
+    Remove-Item (Join-Path $env:USERPROFILE ".local\share\winpal") -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 if (-not $NoReload) {
     & (Join-Path $PSScriptRoot "reload-cmdpal.ps1")
 }

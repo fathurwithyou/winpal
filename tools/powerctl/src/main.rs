@@ -173,12 +173,24 @@ fn main() {
                 }
             }
             Action::Restart => {
-                if winutil::msg_confirm(TITLE, "Restart this computer now?") {
+                if winutil::msg_confirm_action(
+                    TITLE,
+                    "Restart this PC?",
+                    "All open apps will close and your computer will restart immediately.",
+                    "Restart",
+                    false,
+                ) {
                     exit_windows(EWX_REBOOT)?;
                 }
             }
             Action::Shutdown => {
-                if winutil::msg_confirm(TITLE, "Shut down this computer now?") {
+                if winutil::msg_confirm_action(
+                    TITLE,
+                    "Shut down this PC?",
+                    "All open apps will close and your computer will power off immediately.",
+                    "Shut Down",
+                    true,
+                ) {
                     exit_windows(EWX_POWEROFF)?;
                 }
             }

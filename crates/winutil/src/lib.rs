@@ -1,3 +1,4 @@
+mod dialog;
 mod inputbox;
 
 use std::ffi::OsStr;
@@ -22,10 +23,7 @@ use windows::Win32::System::Registry::{
 };
 use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
 use windows::Win32::UI::Shell::ShellExecuteW;
-use windows::Win32::UI::WindowsAndMessaging::{
-    MessageBoxW, IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_TOPMOST,
-    MB_YESNO, MESSAGEBOX_STYLE, SW_SHOWNORMAL,
-};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 pub use inputbox::prompt_input;
 
@@ -133,29 +131,30 @@ pub fn to_wide(s: &str) -> Vec<u16> {
 }
 
 pub fn msg_info(title: &str, text: &str) {
-    msg_box(title, text, MB_OK | MB_ICONINFORMATION);
+    dialog::show_modern_dialog(title, title, text, "OK", None, 0x00D4_7800);
 }
 
 pub fn msg_warn(title: &str, text: &str) {
-    msg_box(title, text, MB_OK | MB_ICONWARNING);
+    dialog::show_modern_dialog(title, title, text, "OK", None, 0x001C_1CB9);
 }
 
 pub fn msg_confirm(title: &str, text: &str) -> bool {
-    msg_box(title, text, MB_YESNO | MB_ICONQUESTION) == IDYES.0
+    dialog::show_modern_dialog(title, title, text, "Confirm", Some("Cancel"), 0x00D4_7800)
 }
 
-fn msg_box(title: &str, text: &str, style: MESSAGEBOX_STYLE) -> i32 {
-    let t = to_wide(title);
-    let m = to_wide(text);
-    unsafe {
-        MessageBoxW(
-            HWND::default(),
-            PCWSTR(m.as_ptr()),
-            PCWSTR(t.as_ptr()),
-            style | MB_TOPMOST,
-        )
-        .0
-    }
+pub fn msg_confirm_action(
+    title: &str,
+    heading: &str,
+    body: &str,
+    confirm_label: &str,
+    destructive: bool,
+) -> bool {
+    let accent = if destructive {
+        0x0026_26DC
+    } else {
+        0x00D4_7800
+    };
+    dialog::show_modern_dialog(title, heading, body, confirm_label, Some("Cancel"), accent)
 }
 
 pub fn set_clipboard_text(text: &str) -> Result<()> {

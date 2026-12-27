@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $binDir   = Join-Path $env:USERPROFILE ".local\bin"
+$iconDir  = Join-Path $env:USERPROFILE ".local\share\winpal\icons"
 $programs = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
 $ws       = New-Object -ComObject WScript.Shell
 
@@ -17,6 +18,21 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
 
 if (-not (Test-Path $binDir)) {
     New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+}
+if (-not (Test-Path $iconDir)) {
+    New-Item -ItemType Directory -Path $iconDir -Force | Out-Null
+}
+
+$srcIcons = Join-Path $repoRoot "assets\icons"
+if (Test-Path $srcIcons) {
+    Copy-Item (Join-Path $srcIcons "*.ico") $iconDir -Force
+}
+
+function Get-Icon {
+    param([string]$Name)
+    $p = Join-Path $iconDir "$Name.ico"
+    if (Test-Path $p) { return "$p,0" }
+    return "C:\Windows\System32\shell32.dll,24"
 }
 
 # Build once via Cargo (entire workspace or single package) for maximum speed
@@ -42,6 +58,8 @@ function Install-Bin {
     param([string]$Name)
     $src = Join-Path $releaseDir "$Name.exe"
     $dst = Join-Path $binDir "$Name.exe"
+    Stop-Process -Name $Name -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 100
     Copy-Item $src $dst -Force
     $kb = [Math]::Round((Get-Item $dst).Length / 1KB)
     Write-Host "  [OK] $dst ($kb KB)" -ForegroundColor Green
@@ -63,7 +81,7 @@ function Install-Shortcuts {
         $lnk.Arguments    = $it.Args
         $lnk.Description  = $it.Desc
         $lnk.WindowStyle  = 1
-        $lnk.IconLocation = $IconLocation
+        $lnk.IconLocation = if ($it.ContainsKey("Icon")) { $it.Icon } else { $IconLocation }
         $lnk.Save()
     }
     Write-Host "  [OK] Created $($Items.Count) shortcuts in '$FolderName'" -ForegroundColor Green
@@ -92,7 +110,7 @@ if ($Tool -in @("all", "winctl")) {
         @{ Name = "Native Split Left.lnk";    Args = "splitleft";   Desc = "Native Windows snap left (Win + Left)" }
         @{ Name = "Native Split Right.lnk";   Args = "splitright";  Desc = "Native Windows snap right (Win + Right)" }
     )
-    Install-Shortcuts -FolderName "Window Management" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,24" -Items $items
+    Install-Shortcuts -FolderName "Window Management" -TargetExe $exe -IconLocation (Get-Icon "window") -Items $items
 }
 
 if ($Tool -in @("all", "caffctl")) {
@@ -119,7 +137,7 @@ if ($Tool -in @("all", "caffctl")) {
         @{ Name = "Caffeinate Status.lnk";  Args = "status";  Desc = "Show current PowerToys Awake status" }
         @{ Name = "Caffeinate Stop.lnk";    Args = "stop";    Desc = "Stop PowerToys Awake" }
     )
-    Install-Shortcuts -FolderName "Caffeinate" -TargetExe $exe -IconLocation $iconLoc -Items $items
+    Install-Shortcuts -FolderName "Caffeinate" -TargetExe $exe -IconLocation (Get-Icon "caffeinate") -Items $items
 }
 
 if ($Tool -in @("all", "brightctl")) {
@@ -136,7 +154,7 @@ if ($Tool -in @("all", "brightctl")) {
         @{ Name = "Brightness -10%.lnk";   Args = "-10";    Desc = "Decrease display brightness by 10%" }
         @{ Name = "Brightness Status.lnk"; Args = "status"; Desc = "Show current display brightness" }
     )
-    Install-Shortcuts -FolderName "Brightness" -TargetExe $exe -IconLocation "C:\Windows\System32\imageres.dll,102" -Items $items
+    Install-Shortcuts -FolderName "Brightness" -TargetExe $exe -IconLocation (Get-Icon "brightness") -Items $items
 }
 
 if ($Tool -in @("all", "audioctl")) {
@@ -144,7 +162,7 @@ if ($Tool -in @("all", "audioctl")) {
     $exe = Install-Bin "audioctl"
     $items = @(
         @{ Name = "Audio Mute Toggle.lnk"; Args = "mute";   Desc = "Toggle master audio mute" }
-        @{ Name = "Mic Mute Toggle.lnk";   Args = "mic";    Desc = "Toggle default microphone mute" }
+        @{ Name = "Mic Mute Toggle.lnk";   Args = "mic";    Desc = "Toggle default microphone mute"; Icon = (Get-Icon "mic") }
         @{ Name = "Volume Custom.lnk";     Args = "custom"; Desc = "Prompt for custom volume (0-100, +10, -10)" }
         @{ Name = "Volume 25%.lnk";        Args = "25";     Desc = "Set master volume to 25%" }
         @{ Name = "Volume 50%.lnk";        Args = "50";     Desc = "Set master volume to 50%" }
@@ -154,7 +172,7 @@ if ($Tool -in @("all", "audioctl")) {
         @{ Name = "Volume -10%.lnk";       Args = "-10";    Desc = "Decrease master volume by 10%" }
         @{ Name = "Audio Status.lnk";      Args = "status"; Desc = "Show current volume and mute status" }
     )
-    Install-Shortcuts -FolderName "Audio Control" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,168" -Items $items
+    Install-Shortcuts -FolderName "Audio Control" -TargetExe $exe -IconLocation (Get-Icon "audio") -Items $items
 }
 
 if ($Tool -in @("all", "dispctl")) {
@@ -168,24 +186,24 @@ if ($Tool -in @("all", "dispctl")) {
         @{ Name = "Night Light Settings.lnk"; Args = "nightlight"; Desc = "Open Windows Night Light settings" }
         @{ Name = "Display Settings.lnk";     Args = "display";    Desc = "Open Windows Display / HDR settings" }
     )
-    Install-Shortcuts -FolderName "Display Control" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,15" -Items $items
+    Install-Shortcuts -FolderName "Display Control" -TargetExe $exe -IconLocation (Get-Icon "display") -Items $items
 }
 
 if ($Tool -in @("all", "powerctl")) {
     Write-Host "`n=== Installing powerctl ===" -ForegroundColor Yellow
     $exe = Install-Bin "powerctl"
     $items = @(
-        @{ Name = "Lock PC.lnk";                Args = "lock";        Desc = "Lock the Windows session" }
-        @{ Name = "Sleep PC.lnk";               Args = "sleep";       Desc = "Put the PC to sleep" }
-        @{ Name = "Hibernate PC.lnk";           Args = "hibernate";   Desc = "Hibernate the PC" }
-        @{ Name = "Restart PC.lnk";             Args = "restart";     Desc = "Restart the PC (with confirmation)" }
-        @{ Name = "Shutdown PC.lnk";            Args = "shutdown";    Desc = "Shut down the PC (with confirmation)" }
-        @{ Name = "Power Plan Saver.lnk";       Args = "saver";       Desc = "Activate Power Saver plan" }
-        @{ Name = "Power Plan Balanced.lnk";    Args = "balanced";    Desc = "Activate Balanced power plan" }
-        @{ Name = "Power Plan Performance.lnk"; Args = "performance"; Desc = "Activate High Performance power plan" }
-        @{ Name = "Power Plan Status.lnk";      Args = "status";      Desc = "Show active Windows power plan" }
+        @{ Name = "Lock PC.lnk";                Args = "lock";        Desc = "Lock the Windows session"; Icon = (Get-Icon "lock") }
+        @{ Name = "Sleep PC.lnk";               Args = "sleep";       Desc = "Put the PC to sleep"; Icon = (Get-Icon "sleep") }
+        @{ Name = "Hibernate PC.lnk";           Args = "hibernate";   Desc = "Hibernate the PC"; Icon = (Get-Icon "sleep") }
+        @{ Name = "Restart PC.lnk";             Args = "restart";     Desc = "Restart the PC (with confirmation)"; Icon = (Get-Icon "restart") }
+        @{ Name = "Shutdown PC.lnk";            Args = "shutdown";    Desc = "Shut down the PC (with confirmation)"; Icon = (Get-Icon "power") }
+        @{ Name = "Power Plan Saver.lnk";       Args = "saver";       Desc = "Activate Power Saver plan"; Icon = (Get-Icon "power") }
+        @{ Name = "Power Plan Balanced.lnk";    Args = "balanced";    Desc = "Activate Balanced power plan"; Icon = (Get-Icon "power") }
+        @{ Name = "Power Plan Performance.lnk"; Args = "performance"; Desc = "Activate High Performance power plan"; Icon = (Get-Icon "power") }
+        @{ Name = "Power Plan Status.lnk";      Args = "status";      Desc = "Show active Windows power plan"; Icon = (Get-Icon "power") }
     )
-    Install-Shortcuts -FolderName "Power Control" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,27" -Items $items
+    Install-Shortcuts -FolderName "Power Control" -TargetExe $exe -IconLocation (Get-Icon "power") -Items $items
 }
 
 if ($Tool -in @("all", "netctl")) {
@@ -199,7 +217,7 @@ if ($Tool -in @("all", "netctl")) {
         @{ Name = "Tailscale Down.lnk";    Args = "tailscale-down";   Desc = "Disconnect Tailscale" }
         @{ Name = "Flush DNS.lnk";         Args = "flush-dns";        Desc = "Flush Windows DNS resolver cache" }
     )
-    Install-Shortcuts -FolderName "Network Control" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,18" -Items $items
+    Install-Shortcuts -FolderName "Network Control" -TargetExe $exe -IconLocation (Get-Icon "network") -Items $items
 }
 
 if ($Tool -in @("all", "modectl")) {
@@ -212,7 +230,7 @@ if ($Tool -in @("all", "modectl")) {
         @{ Name = "Mode Bedtime.lnk";      Args = "bedtime";      Desc = "Brightness 10% + Dark Mode + stop Caffeinate" }
         @{ Name = "Mode Normal.lnk";       Args = "normal";       Desc = "Brightness 60% + stop Caffeinate" }
     )
-    Install-Shortcuts -FolderName "Modes" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,238" -Items $items
+    Install-Shortcuts -FolderName "Modes" -TargetExe $exe -IconLocation (Get-Icon "modes") -Items $items
 }
 
 if ($Tool -in @("all", "shotctl")) {
@@ -225,7 +243,7 @@ if ($Tool -in @("all", "shotctl")) {
         @{ Name = "Screenshot Delay 5s.lnk";      Args = "delay";  Desc = "Wait 5s then capture full screen" }
         @{ Name = "Open Screenshots Folder.lnk";  Args = "folder"; Desc = "Open Pictures\\Screenshots in Explorer" }
     )
-    Install-Shortcuts -FolderName "Screenshots" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,139" -Items $items
+    Install-Shortcuts -FolderName "Screenshots" -TargetExe $exe -IconLocation (Get-Icon "screenshot") -Items $items
 }
 
 if ($Tool -in @("all", "colorctl")) {
@@ -239,7 +257,7 @@ if ($Tool -in @("all", "colorctl")) {
         @{ Name = "Color Names.lnk";              Args = "name";     Desc = "Find nearest CSS color name for any HEX/RGB color" }
         @{ Name = "Extract Color from Image.lnk"; Args = "extract";  Desc = "Extract top 5 dominant colors from a PNG image" }
     )
-    Install-Shortcuts -FolderName "Color Picker" -TargetExe $exe -IconLocation "C:\Windows\System32\shell32.dll,141" -Items $items
+    Install-Shortcuts -FolderName "Color Picker" -TargetExe $exe -IconLocation (Get-Icon "color") -Items $items
 }
 
 if (-not $NoReload) {

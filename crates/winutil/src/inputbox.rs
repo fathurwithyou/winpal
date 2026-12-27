@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{GetStockObject, COLOR_BTNFACE, DEFAULT_GUI_FONT, HBRUSH};
+use windows::Win32::Graphics::Gdi::{COLOR_BTNFACE, HBRUSH};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WS_VISIBLE,
 };
 
+use crate::dialog::{apply_win11_chrome, create_segoe_font, current_theme};
 use crate::to_wide;
 
 const ID_EDIT: usize = 1001;
@@ -116,7 +117,9 @@ pub fn prompt_input(title: &str, prompt: &str, default_val: &str) -> Option<Stri
         )
         .ok()?;
 
-        let font = GetStockObject(DEFAULT_GUI_FONT);
+        let theme = current_theme(0x00D4_7800);
+        apply_win11_chrome(hwnd, theme.dark);
+        let font = create_segoe_font(14, 400);
 
         let static_cls = to_wide("STATIC");
         let prompt_w = to_wide(prompt);
