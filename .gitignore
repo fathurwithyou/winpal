@@ -1,0 +1,16 @@
+# Rust / Cargo build outputs
+/target/
+**/*.rs.bk
+
+# Compiled binaries
+*.exe
+*.dll
+*.pdb
+dist/
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

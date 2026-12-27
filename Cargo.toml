@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/winutil",
+    "tools/winctl",
+    "tools/caffctl",
+    "tools/brightctl",
+    "tools/audioctl",
+    "tools/dispctl",
+    "tools/powerctl",
+    "tools/netctl",
+    "tools/modectl",
+    "tools/shotctl",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/fathurwithyou/winpal"
+
+[workspace.dependencies]
+winutil = { path = "crates/winutil" }
+windows = "0.58"
+png = "0.17"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

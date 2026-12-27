@@ -1,0 +1,9 @@
+[package]
+name = "powerctl"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+winutil.workspace = true
+windows = { workspace = true, features = ["Win32_System_Shutdown"] }
