@@ -22,7 +22,7 @@ Bring Raycast-style speed to Windows with **zero PowerShell subprocesses** insid
 | **`netctl`** | 6 | Native `UdpSocket` route lookup, Win32 Clipboard, `tailscale` | `Network Control` | [tools/netctl](tools/netctl/README.md) |
 | **`modectl`** | 5 | Composite workspace presets (`focus`, `presentation`, `away`, `bedtime`, `normal`) | `Modes` | [tools/modectl](tools/modectl/README.md) |
 | **`shotctl`** | 5 | Native GDI `BitBlt`, pure-Rust `png`, `CF_DIB` clipboard, `ms-screenclip:` | `Screenshots` | [tools/shotctl](tools/shotctl/README.md) |
-| **`colorctl`** | 6 | Eyedropper (`Win+Shift+C`), cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
+| **`colorctl`** | 6 | Native live eyedropper, cursor pixel pick, HEX/RGB/HSL/HSV/CMYK convert, palette gen, PNG extract | `Color Picker` | [tools/colorctl](tools/colorctl/README.md) |
 
 ## Why `winpal`?
 

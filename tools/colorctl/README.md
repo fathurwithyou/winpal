@@ -6,7 +6,7 @@ A native Rust Win32 color picker, converter, palette generator, and PNG dominant
 
 | Shortcut Name | Argument | Behavior |
 | :--- | :--- | :--- |
-| `Pick Color` | `pick` | Trigger PowerToys Color Picker interactive eyedropper (`Win + Shift + C`) |
+| `Pick Color` | `pick` | Native live floating color preview following the cursor; left-click to pick & copy `#HEX`, right-click/Esc to cancel |
 | `Pick Pixel Under Cursor` | `cursor` | Sample the exact pixel under the mouse cursor, copy `#HEX`, and show all formats |
 | `Convert Color` | `convert` | Prompt for HEX, `rgb()`, `hsl()`, or CSS name and convert to HEX, RGB, HSL, HSV, CMYK, and CSS name |
 | `Generate Colors` | `generate` | Generate a harmonious 5-color palette and copy HEX values to clipboard |

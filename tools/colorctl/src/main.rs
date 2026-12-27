@@ -10,8 +10,13 @@ use std::thread;
 use std::time::Duration;
 
 use windows::core::{PCWSTR, PWSTR};
-use windows::Win32::Foundation::{HWND, POINT};
-use windows::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC, HDC};
+use windows::Win32::Foundation::{COLORREF, HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, FillRect, GetDC, GetPixel,
+    GetStockObject, InvalidateRect, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TextOutW,
+    DEFAULT_GUI_FONT, HDC, HGDIOBJ, PAINTSTRUCT, TRANSPARENT,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Performance::QueryPerformanceCounter;
 use windows::Win32::UI::Controls::Dialogs::{
     GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_PATHMUSTEXIST, OPENFILENAMEW,
@@ -20,15 +25,17 @@ use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    keybd_event, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    GetAsyncKeyState, VK_ESCAPE, VK_LBUTTON, VK_RBUTTON,
 };
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetCursorPos, PeekMessageW,
+    RegisterClassW, SetWindowPos, ShowWindow, TranslateMessage, CS_HREDRAW, CS_VREDRAW, HMENU,
+    HWND_TOPMOST, MSG, PM_REMOVE, SWP_NOACTIVATE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WM_PAINT,
+    WNDCLASSW, WS_BORDER, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_VISIBLE,
+};
 use winutil::{Result, WinError};
 
 const TITLE: &str = "Color Picker";
-const VK_LWIN: u8 = 0x5B;
-const VK_LSHIFT: u8 = 0xA0;
-const VK_C: u8 = 0x43;
 
 const CSS_COLORS: &[(&str, Rgb)] = &[
     ("black", Rgb::new(0, 0, 0)),
@@ -320,16 +327,156 @@ impl Drop for ScreenDc {
     }
 }
 
-fn trigger_powertoys_picker() {
-    thread::sleep(Duration::from_millis(80));
+static LIVE_COLOR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+unsafe extern "system" fn preview_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if msg == WM_PAINT {
+        let mut ps = PAINTSTRUCT::default();
+        let hdc = BeginPaint(hwnd, &mut ps);
+        let packed = LIVE_COLOR.load(std::sync::atomic::Ordering::Relaxed);
+        let rgb = Rgb::new(
+            ((packed >> 16) & 0xFF) as u8,
+            ((packed >> 8) & 0xFF) as u8,
+            (packed & 0xFF) as u8,
+        );
+
+        let bg = CreateSolidBrush(COLORREF(0x0022_2222));
+        let full = RECT {
+            left: 0,
+            top: 0,
+            right: 190,
+            bottom: 52,
+        };
+        FillRect(hdc, &full, bg);
+        let _ = DeleteObject(bg);
+
+        let cr = u32::from(rgb.r) | (u32::from(rgb.g) << 8) | (u32::from(rgb.b) << 16);
+        let swatch_brush = CreateSolidBrush(COLORREF(cr));
+        let swatch = RECT {
+            left: 8,
+            top: 8,
+            right: 42,
+            bottom: 42,
+        };
+        FillRect(hdc, &swatch, swatch_brush);
+        let _ = DeleteObject(swatch_brush);
+
+        let font = GetStockObject(DEFAULT_GUI_FONT);
+        let prev_font: HGDIOBJ = SelectObject(hdc, font);
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, COLORREF(0x00FF_FFFF));
+        let line1 = winutil::to_wide(&rgb.hex());
+        let _ = TextOutW(hdc, 52, 9, &line1[..line1.len() - 1]);
+        SetTextColor(hdc, COLORREF(0x00BB_BBBB));
+        let line2 = winutil::to_wide(rgb.nearest_name());
+        let _ = TextOutW(hdc, 52, 27, &line2[..line2.len() - 1]);
+        SelectObject(hdc, prev_font);
+
+        let _ = EndPaint(hwnd, &ps);
+        return LRESULT(0);
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+fn interactive_pick() -> Result<Option<Rgb>> {
+    thread::sleep(Duration::from_millis(120));
     unsafe {
-        keybd_event(VK_LWIN, 0, KEYBD_EVENT_FLAGS(0), 0);
-        keybd_event(VK_LSHIFT, 0, KEYBD_EVENT_FLAGS(0), 0);
-        keybd_event(VK_C, 0, KEYBD_EVENT_FLAGS(0), 0);
-        thread::sleep(Duration::from_millis(30));
-        keybd_event(VK_C, 0, KEYEVENTF_KEYUP, 0);
-        keybd_event(VK_LSHIFT, 0, KEYEVENTF_KEYUP, 0);
-        keybd_event(VK_LWIN, 0, KEYEVENTF_KEYUP, 0);
+        let hinst: HINSTANCE = GetModuleHandleW(PCWSTR::null())
+            .map_err(|e| WinError::api("GetModuleHandleW", e))?
+            .into();
+        let cls = winutil::to_wide("WinPalColorPreview");
+        let wc = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(preview_proc),
+            hInstance: hinst,
+            lpszClassName: PCWSTR(cls.as_ptr()),
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+
+        let hwnd = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            PCWSTR(cls.as_ptr()),
+            PCWSTR::null(),
+            WS_POPUP | WS_BORDER | WS_VISIBLE,
+            0,
+            0,
+            190,
+            52,
+            HWND::default(),
+            HMENU::default(),
+            hinst,
+            None,
+        )
+        .map_err(|e| WinError::api("CreateWindowExW", e))?;
+
+        let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+
+        while (GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000) != 0 {
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        let mut picked = None;
+        let mut msg = MSG::default();
+        loop {
+            while PeekMessageW(&mut msg, HWND::default(), 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+
+            if (GetAsyncKeyState(i32::from(VK_ESCAPE.0)) as u16 & 0x8000) != 0
+                || (GetAsyncKeyState(i32::from(VK_RBUTTON.0)) as u16 & 0x8000) != 0
+            {
+                break;
+            }
+
+            let mut pt = POINT::default();
+            if GetCursorPos(&mut pt).is_ok() {
+                let color = sample_pixel(pt.x, pt.y)?;
+                let packed =
+                    (u32::from(color.r) << 16) | (u32::from(color.g) << 8) | u32::from(color.b);
+                LIVE_COLOR.store(packed, std::sync::atomic::Ordering::Relaxed);
+                let _ = SetWindowPos(
+                    hwnd,
+                    HWND_TOPMOST,
+                    pt.x + 18,
+                    pt.y + 18,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+                let _ = InvalidateRect(hwnd, None, false);
+
+                if (GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000) != 0 {
+                    picked = Some(color);
+                    break;
+                }
+            }
+            thread::sleep(Duration::from_millis(16));
+        }
+
+        let _ = DestroyWindow(hwnd);
+        Ok(picked)
+    }
+}
+
+fn sample_pixel(x: i32, y: i32) -> Result<Rgb> {
+    unsafe {
+        let dc = ScreenDc(GetDC(HWND::default()));
+        if dc.0.is_invalid() {
+            return Err(WinError::api("GetDC", "returned null"));
+        }
+        let cr = GetPixel(dc.0, x, y).0;
+        Ok(Rgb::new(
+            (cr & 0xFF) as u8,
+            ((cr >> 8) & 0xFF) as u8,
+            ((cr >> 16) & 0xFF) as u8,
+        ))
     }
 }
 
@@ -337,17 +484,8 @@ fn pick_cursor_color() -> Result<Rgb> {
     let mut pt = POINT::default();
     unsafe {
         GetCursorPos(&mut pt).map_err(|e| WinError::api("GetCursorPos", e))?;
-        let dc = ScreenDc(GetDC(HWND::default()));
-        if dc.0.is_invalid() {
-            return Err(WinError::api("GetDC", "returned null"));
-        }
-        let cr = GetPixel(dc.0, pt.x, pt.y).0;
-        Ok(Rgb::new(
-            (cr & 0xFF) as u8,
-            ((cr >> 8) & 0xFF) as u8,
-            ((cr >> 16) & 0xFF) as u8,
-        ))
     }
+    sample_pixel(pt.x, pt.y)
 }
 
 fn generate_palette() -> Vec<Rgb> {
@@ -473,7 +611,13 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     winutil::run_app(TITLE, || match Action::from_args(&args)? {
         Action::Pick => {
-            trigger_powertoys_picker();
+            if let Some(color) = interactive_pick()? {
+                winutil::set_clipboard_text(&color.hex())?;
+                winutil::msg_info(
+                    TITLE,
+                    &format!("Copied {} to clipboard\n\n{color}", color.hex()),
+                );
+            }
             Ok(())
         }
         Action::Cursor => {
